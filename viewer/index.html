@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7fb">
+  <title>Training Leads | MyCommunity4U</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #17243b;
+      --muted: #64748b;
+      --line: #e2e8f0;
+      --blue: #155eef;
+      --surface: #fff;
+      --background: #f5f7fb;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--background);
+      color: var(--ink);
+      font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+
+    button, input, select { font: inherit; }
+
+    .shell { max-width: 1120px; margin: 0 auto; padding: 38px 22px 64px; }
+
+    header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: 26px;
+    }
+
+    h1 { margin: 0; font-size: clamp(28px, 4vw, 38px); letter-spacing: -1px; }
+    .subtitle { margin: 7px 0 0; color: var(--muted); }
+    .privacy { color: #176b45; font-size: 13px; font-weight: 650; }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 16px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      box-shadow: 0 4px 14px #17243b08;
+    }
+
+    .search-wrap { position: relative; flex: 1 1 300px; }
+    .search-wrap span {
+      position: absolute;
+      top: 10px;
+      left: 13px;
+      color: var(--muted);
+      pointer-events: none;
+    }
+
+    input[type="search"], select {
+      width: 100%;
+      min-height: 44px;
+      padding: 9px 12px;
+      color: var(--ink);
+      background: #fff;
+      border: 1px solid #cbd5e1;
+      border-radius: 9px;
+      outline: none;
+    }
+
+    input[type="search"] { padding-left: 39px; }
+    input[type="search"]:focus, select:focus { border-color: var(--blue); box-shadow: 0 0 0 3px #155eef20; }
+    .filter { flex: 0 1 190px; }
+
+    .upload-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 9px 16px;
+      color: white;
+      background: var(--blue);
+      border: 0;
+      border-radius: 9px;
+      font-weight: 650;
+      cursor: pointer;
+    }
+
+    .upload-button:hover { background: #004eeb; }
+    .file-input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+    .file-input:focus + .upload-button { outline: 3px solid #155eef55; outline-offset: 2px; }
+
+    .summary {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 20px;
+      min-height: 48px;
+      align-items: center;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .summary strong { color: var(--ink); }
+    .message { color: #9a3412; }
+
+    .results { display: grid; gap: 14px; }
+
+    .card {
+      padding: 20px 22px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      box-shadow: 0 4px 14px #17243b08;
+    }
+
+    .card-head { display: flex; justify-content: space-between; gap: 16px; }
+    .author { margin: 0; font-size: 17px; font-weight: 700; }
+    .date { flex: 0 0 auto; color: var(--muted); font-size: 13px; }
+    .post { margin: 14px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .details { display: flex; flex-wrap: wrap; gap: 8px 18px; color: var(--muted); font-size: 13px; }
+    .details a { color: var(--blue); text-decoration: none; overflow-wrap: anywhere; }
+    .details a:hover { text-decoration: underline; }
+    .badge { padding: 2px 8px; color: #075985; background: #e0f2fe; border-radius: 999px; font-weight: 650; }
+    .badge.no { color: #475569; background: #f1f5f9; }
+
+    .empty {
+      padding: 48px 22px;
+      color: var(--muted);
+      text-align: center;
+      background: var(--surface);
+      border: 1px dashed #cbd5e1;
+      border-radius: 14px;
+    }
+
+    .empty strong { display: block; margin-bottom: 5px; color: var(--ink); font-size: 17px; }
+
+    @media (max-width: 620px) {
+      .shell { padding: 26px 14px 44px; }
+      header { flex-direction: column; gap: 8px; }
+      .toolbar { padding: 12px; }
+      .filter, .upload-button { flex: 1 1 100%; }
+      .card { padding: 17px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div>
+        <h1>Training leads</h1>
+        <p class="subtitle">Search and review AI &amp; machine-learning trainer opportunities.</p>
+      </div>
+      <div class="privacy">Your data stays in this browser</div>
+    </header>
+
+    <section class="toolbar" aria-label="Search and filter leads">
+      <label class="search-wrap">
+        <span aria-hidden="true">⌕</span>
+        <input id="search" type="search" placeholder="Search posts, names, email, phone…" autocomplete="off" aria-label="Search leads">
+      </label>
+      <label class="filter">
+        <select id="connect-filter" aria-label="Filter by private connection">
+          <option value="">All connection preferences</option>
+          <option value="Yes">Open to private contact</option>
+          <option value="No">No private contact mentioned</option>
+        </select>
+      </label>
+      <div>
+        <input class="file-input" id="file" type="file" accept=".json,application/json">
+        <label class="upload-button" for="file">Choose leads JSON</label>
+      </div>
+    </section>
+
+    <section class="summary" aria-live="polite">
+      <span id="counts">No data loaded</span>
+      <span id="filename"></span>
+      <span id="message" class="message" role="status"></span>
+    </section>
+    <section id="results" class="results" aria-label="Training lead results">
+      <div class="empty">
+        <strong>Load your leads to get started</strong>
+        Choose <code>linkedin_training_leads.json</code> from your scraper output.
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const fileInput = document.getElementById("file");
+    const searchInput = document.getElementById("search");
+    const connectFilter = document.getElementById("connect-filter");
+    const results = document.getElementById("results");
+    const counts = document.getElementById("counts");
+    const filename = document.getElementById("filename");
+    const message = document.getElementById("message");
+    let leads = [];
+
+    function normalizeLead(item) {
+      return {
+        author: item["Author Name"] || item.author || "",
+        date: item["Posted Date"] || item.post_date || "",
+        content: item["Training Needs & requirement"] || item.content || "",
+        email: item["Contact Email"] || item.email || "",
+        phone: item["Contact Phone / Mobile"] || item.phone || "",
+        connect: item["Connect Privately"] || item.connect_privately || "No",
+        profile: item["Author Profile URL"] || item.author_profile_url || ""
+      };
+    }
+
+    function addText(parent, tag, text, className) {
+      const element = document.createElement(tag);
+      element.textContent = text;
+      if (className) element.className = className;
+      parent.appendChild(element);
+      return element;
+    }
+
+    function addContactLinks(container, value, kind) {
+      String(value || "").split(";").map(value => value.trim()).filter(Boolean).forEach(value => {
+        const link = document.createElement("a");
+        link.textContent = value;
+        if (kind === "email") {
+          link.href = "mailto:" + value;
+        } else {
+          link.href = "tel:" + value.replace(/[^\d+]/g, "");
+        }
+        container.appendChild(link);
+      });
+    }
+
+    function createCard(lead) {
+      const card = document.createElement("article");
+      card.className = "card";
+
+      const head = document.createElement("div");
+      head.className = "card-head";
+      addText(head, "h2", lead.author || "Unknown author", "author");
+      if (lead.date) addText(head, "time", lead.date, "date");
+      card.appendChild(head);
+
+      if (lead.content) addText(card, "p", lead.content, "post");
+
+      const details = document.createElement("div");
+      details.className = "details";
+      const badge = addText(details, "span", lead.connect === "Yes" ? "Private contact invited" : "No private contact mention", "badge" + (lead.connect === "Yes" ? "" : " no"));
+      badge.setAttribute("aria-label", "Private contact: " + lead.connect);
+      if (lead.email) addContactLinks(details, lead.email, "email");
+      if (lead.phone) addContactLinks(details, lead.phone, "phone");
+
+      if (lead.profile) {
+        try {
+          const url = new URL(lead.profile);
+          if (url.protocol === "https:" && (url.hostname === "linkedin.com" || url.hostname.endsWith(".linkedin.com"))) {
+            const link = document.createElement("a");
+            link.href = url.href;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            link.textContent = "LinkedIn profile";
+            details.appendChild(link);
+          }
+        } catch (error) {
+          // Ignore malformed profile URLs in imported data.
+        }
+      }
+
+      card.appendChild(details);
+      return card;
+    }
+
+    function render() {
+      const term = searchInput.value.trim().toLocaleLowerCase();
+      const connection = connectFilter.value;
+      const filtered = leads.filter(lead => {
+        const matchesText = !term || Object.values(lead).join(" ").toLocaleLowerCase().includes(term);
+        return matchesText && (!connection || lead.connect === connection);
+      });
+
+      counts.textContent = leads.length
+        ? `${filtered.length} of ${leads.length} leads`
+        : "No data loaded";
+      results.replaceChildren();
+
+      if (!filtered.length) {
+        const empty = document.createElement("div");
+        empty.className = "empty";
+        addText(empty, "strong", leads.length ? "No matching leads" : "Load your leads to get started");
+        addText(empty, "span", leads.length ? "Try another search or filter." : "Choose linkedin_training_leads.json from your scraper output.");
+        results.appendChild(empty);
+        return;
+      }
+
+      const fragment = document.createDocumentFragment();
+      filtered.forEach(lead => fragment.appendChild(createCard(lead)));
+      results.appendChild(fragment);
+    }
+
+    fileInput.addEventListener("change", async () => {
+      const file = fileInput.files && fileInput.files[0];
+      if (!file) return;
+      message.textContent = "";
+      try {
+        const imported = JSON.parse(await file.text());
+        const rows = Array.isArray(imported) ? imported : imported && Array.isArray(imported.posts) ? imported.posts : null;
+        if (!rows) throw new Error("Expected a JSON array of leads or an object containing a posts array.");
+        leads = rows.map(normalizeLead);
+        filename.textContent = file.name;
+        render();
+      } catch (error) {
+        message.textContent = "Could not load JSON: " + error.message;
+      }
+    });
+
+    searchInput.addEventListener("input", render);
+    connectFilter.addEventListener("change", render);
+  </script>
+</body>
+</html>
