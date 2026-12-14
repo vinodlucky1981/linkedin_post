@@ -107,24 +107,40 @@
     .summary strong { color: var(--ink); }
     .message { color: #9a3412; }
 
-    .results { display: grid; gap: 14px; }
-
-    .card {
-      padding: 20px 22px;
+    .table-wrap {
+      overflow: auto;
+      max-height: calc(100vh - 260px);
       background: var(--surface);
       border: 1px solid var(--line);
-      border-radius: 14px;
+      border-radius: 12px;
       box-shadow: 0 4px 14px #17243b08;
     }
 
-    .card-head { display: flex; justify-content: space-between; gap: 16px; }
-    .author { margin: 0; font-size: 17px; font-weight: 700; }
-    .date { flex: 0 0 auto; color: var(--muted); font-size: 13px; }
-    .post { margin: 14px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-    .details { display: flex; flex-wrap: wrap; gap: 8px 18px; color: var(--muted); font-size: 13px; }
-    .details a { color: var(--blue); text-decoration: none; overflow-wrap: anywhere; }
-    .details a:hover { text-decoration: underline; }
-    .badge { padding: 2px 8px; color: #075985; background: #e0f2fe; border-radius: 999px; font-weight: 650; }
+    .lead-table { width: 100%; border-collapse: separate; border-spacing: 0; }
+    .lead-table th, .lead-table td { padding: 12px 14px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    .lead-table th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      color: #475569;
+      background: #f8fafc;
+      font-size: 12px;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .lead-table tr:last-child td { border-bottom: 0; }
+    .lead-table tbody tr:hover { background: #f8fbff; }
+    .author-cell { min-width: 150px; font-weight: 700; }
+    .date-cell { min-width: 100px; color: var(--muted); white-space: nowrap; }
+    .content-cell { min-width: 340px; max-width: 560px; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .contact-cell { min-width: 150px; overflow-wrap: anywhere; }
+    .connect-cell { min-width: 175px; }
+    .lead-table a { color: var(--blue); text-decoration: none; overflow-wrap: anywhere; }
+    .lead-table a:hover { text-decoration: underline; }
+    .profile-link { display: block; margin-top: 5px; font-size: 12px; font-weight: 500; }
+    .badge { display: inline-block; padding: 2px 8px; color: #075985; background: #e0f2fe; border-radius: 999px; font-size: 12px; font-weight: 650; }
     .badge.no { color: #475569; background: #f1f5f9; }
 
     .empty {
@@ -143,7 +159,7 @@
       header { flex-direction: column; gap: 8px; }
       .toolbar { padding: 12px; }
       .filter, .upload-button { flex: 1 1 100%; }
-      .card { padding: 17px; }
+      .table-wrap { max-height: none; }
     }
   </style>
 </head>
@@ -154,7 +170,7 @@
         <h1>Training leads</h1>
         <p class="subtitle">Search and review AI &amp; machine-learning trainer opportunities.</p>
       </div>
-      <div class="privacy">Your data stays in this browser</div>
+      <div class="privacy">Public leads table</div>
     </header>
 
     <section class="toolbar" aria-label="Search and filter leads">
@@ -171,7 +187,7 @@
       </label>
       <div>
         <input class="file-input" id="file" type="file" accept=".json,application/json">
-        <label class="upload-button" for="file">Choose leads JSON</label>
+        <label class="upload-button" for="file">Load another JSON</label>
       </div>
     </section>
 
@@ -182,8 +198,8 @@
     </section>
     <section id="results" class="results" aria-label="Training lead results">
       <div class="empty">
-        <strong>Load your leads to get started</strong>
-        Choose <code>linkedin_training_leads.json</code> from your scraper output.
+        <strong>Loading leads…</strong>
+        Fetching the latest published JSON.
       </div>
     </section>
   </main>
@@ -220,6 +236,7 @@
 
     function addContactLinks(container, value, kind) {
       String(value || "").split(";").map(value => value.trim()).filter(Boolean).forEach(value => {
+        if (container.childNodes.length) container.append(" · ");
         const link = document.createElement("a");
         link.textContent = value;
         if (kind === "email") {
@@ -231,43 +248,42 @@
       });
     }
 
-    function createCard(lead) {
-      const card = document.createElement("article");
-      card.className = "card";
+    function createTableCell(row, text, className) {
+      const cell = document.createElement("td");
+      if (className) cell.className = className;
+      if (text) cell.textContent = text;
+      row.appendChild(cell);
+      return cell;
+    }
 
-      const head = document.createElement("div");
-      head.className = "card-head";
-      addText(head, "h2", lead.author || "Unknown author", "author");
-      if (lead.date) addText(head, "time", lead.date, "date");
-      card.appendChild(head);
-
-      if (lead.content) addText(card, "p", lead.content, "post");
-
-      const details = document.createElement("div");
-      details.className = "details";
-      const badge = addText(details, "span", lead.connect === "Yes" ? "Private contact invited" : "No private contact mention", "badge" + (lead.connect === "Yes" ? "" : " no"));
-      badge.setAttribute("aria-label", "Private contact: " + lead.connect);
-      if (lead.email) addContactLinks(details, lead.email, "email");
-      if (lead.phone) addContactLinks(details, lead.phone, "phone");
-
-      if (lead.profile) {
-        try {
-          const url = new URL(lead.profile);
-          if (url.protocol === "https:" && (url.hostname === "linkedin.com" || url.hostname.endsWith(".linkedin.com"))) {
-            const link = document.createElement("a");
-            link.href = url.href;
-            link.target = "_blank";
-            link.rel = "noopener noreferrer";
-            link.textContent = "LinkedIn profile";
-            details.appendChild(link);
-          }
-        } catch (error) {
-          // Ignore malformed profile URLs in imported data.
-        }
+    function createLeadRow(lead) {
+      const row = document.createElement("tr");
+      const authorCell = createTableCell(row, lead.author || "Unknown author", "author-cell");
+      const profileUrl = String(lead.profile || "");
+      if (/^https:\/\/(?:[\w-]+\.)?linkedin\.com\/(?:in|company)\//i.test(profileUrl)) {
+        const profileLink = document.createElement("a");
+        profileLink.className = "profile-link";
+        profileLink.href = profileUrl;
+        profileLink.target = "_blank";
+        profileLink.rel = "noopener noreferrer";
+        profileLink.textContent = "LinkedIn profile";
+        authorCell.appendChild(profileLink);
       }
 
-      card.appendChild(details);
-      return card;
+      createTableCell(row, lead.date, "date-cell");
+      createTableCell(row, lead.content, "content-cell");
+      addContactLinks(createTableCell(row, "", "contact-cell"), lead.email, "email");
+      addContactLinks(createTableCell(row, "", "contact-cell"), lead.phone, "phone");
+
+      const connectCell = createTableCell(row, "", "connect-cell");
+      const badge = addText(
+        connectCell,
+        "span",
+        lead.connect === "Yes" ? "Yes" : "No",
+        "badge" + (lead.connect === "Yes" ? "" : " no")
+      );
+      badge.setAttribute("aria-label", "Private contact: " + lead.connect);
+      return row;
     }
 
     function render() {
@@ -286,15 +302,59 @@
       if (!filtered.length) {
         const empty = document.createElement("div");
         empty.className = "empty";
-        addText(empty, "strong", leads.length ? "No matching leads" : "Load your leads to get started");
-        addText(empty, "span", leads.length ? "Try another search or filter." : "Choose linkedin_training_leads.json from your scraper output.");
+        addText(empty, "strong", leads.length ? "No matching leads" : "No leads loaded");
+        addText(empty, "span", leads.length ? "Try another search or filter." : "Use Load another JSON to select a local file.");
         results.appendChild(empty);
         return;
       }
 
+      const wrapper = document.createElement("div");
+      wrapper.className = "table-wrap";
+      const table = document.createElement("table");
+      table.className = "lead-table";
+      const header = document.createElement("thead");
+      const headerRow = document.createElement("tr");
+      ["Author", "Posted", "Training need", "Email", "Phone", "Private contact"].forEach(label => {
+        const cell = addText(headerRow, "th", label);
+        cell.scope = "col";
+      });
+      header.appendChild(headerRow);
+      table.appendChild(header);
+      const body = document.createElement("tbody");
       const fragment = document.createDocumentFragment();
-      filtered.forEach(lead => fragment.appendChild(createCard(lead)));
-      results.appendChild(fragment);
+      filtered.forEach(lead => fragment.appendChild(createLeadRow(lead)));
+      body.appendChild(fragment);
+      table.appendChild(body);
+      wrapper.appendChild(table);
+      results.appendChild(wrapper);
+    }
+
+    function importRows(imported, source) {
+      const rows = Array.isArray(imported)
+        ? imported
+        : imported && Array.isArray(imported.posts)
+          ? imported.posts
+          : null;
+      if (!rows || rows.some(item => !item || typeof item !== "object" || Array.isArray(item))) {
+        throw new Error("Expected an array of leads or an object containing a posts array.");
+      }
+      leads = rows.map(normalizeLead);
+      filename.textContent = source;
+      message.textContent = "";
+      render();
+    }
+
+    async function loadPublishedLeads() {
+      try {
+        const response = await fetch("./linkedin_training_leads.json", { cache: "no-store" });
+        if (!response.ok) {
+          throw new Error("HTTP " + response.status);
+        }
+        importRows(await response.json(), "linkedin_training_leads.json (auto-loaded)");
+      } catch (error) {
+        message.textContent = "Automatic load failed: " + error.message + ". Select a JSON file instead.";
+        render();
+      }
     }
 
     fileInput.addEventListener("change", async () => {
@@ -302,12 +362,7 @@
       if (!file) return;
       message.textContent = "";
       try {
-        const imported = JSON.parse(await file.text());
-        const rows = Array.isArray(imported) ? imported : imported && Array.isArray(imported.posts) ? imported.posts : null;
-        if (!rows) throw new Error("Expected a JSON array of leads or an object containing a posts array.");
-        leads = rows.map(normalizeLead);
-        filename.textContent = file.name;
-        render();
+        importRows(JSON.parse(await file.text()), file.name);
       } catch (error) {
         message.textContent = "Could not load JSON: " + error.message;
       }
@@ -315,6 +370,7 @@
 
     searchInput.addEventListener("input", render);
     connectFilter.addEventListener("change", render);
+    loadPublishedLeads();
   </script>
 </body>
 </html>
