@@ -34,6 +34,27 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: viewer
+      # The deploy step sometimes cannot find the artifact it was just given
+      # ("No artifacts named github-pages were found"), so retry it after a pause.
       - name: Deploy to GitHub Pages
-        id: deployment
+        id: deploy_first
+        continue-on-error: true
         uses: actions/deploy-pages@v4
+      - name: Wait before retrying deploy
+        if: steps.deploy_first.outcome == 'failure'
+        run: sleep 30
+      - name: Deploy to GitHub Pages (retry 1)
+        id: deploy_second
+        if: steps.deploy_first.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - name: Wait before retrying deploy again
+        if: steps.deploy_second.outcome == 'failure'
+        run: sleep 60
+      - name: Deploy to GitHub Pages (retry 2)
+        id: deploy_third
+        if: steps.deploy_second.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+      - name: Deployment URL
+        id: deployment
+        run: echo "page_url=${{ steps.deploy_first.outputs.page_url || steps.deploy_second.outputs.page_url || steps.deploy_third.outputs.page_url }}" >> "$GITHUB_OUTPUT"
