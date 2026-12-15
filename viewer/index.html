@@ -134,7 +134,7 @@
     .author-cell { min-width: 150px; font-weight: 700; }
     .date-cell { min-width: 100px; color: var(--muted); white-space: nowrap; }
     .content-cell { min-width: 340px; max-width: 560px; white-space: pre-wrap; overflow-wrap: anywhere; }
-    .form-cell { min-width: 130px; }
+    .form-links { margin-top: 8px; white-space: normal; font-size: 13px; font-weight: 500; }
     .contact-cell { min-width: 150px; overflow-wrap: anywhere; }
     .connect-cell { min-width: 175px; }
     .lead-table a { color: var(--blue); text-decoration: none; overflow-wrap: anywhere; }
@@ -259,7 +259,7 @@
         link.href = url;
         link.target = "_blank";
         link.rel = "noopener noreferrer";
-        link.textContent = "Open form";
+        link.textContent = "Open Google Form";
         link.title = url;
         container.appendChild(link);
       });
@@ -314,10 +314,11 @@
           dateStyle: "medium", timeStyle: "short"
         });
       }
-      createTableCell(row, lead.content || "—", "content-cell");
-      const formCell = createTableCell(row, "", "form-cell");
-      addGoogleFormLinks(formCell, lead.googleForm);
-      if (!formCell.childElementCount) formCell.textContent = "—";
+      const contentCell = createTableCell(row, lead.content || "—", "content-cell");
+      const formLinks = document.createElement("div");
+      formLinks.className = "form-links";
+      addGoogleFormLinks(formLinks, lead.googleForm);
+      if (formLinks.childElementCount) contentCell.appendChild(formLinks);
       addContactLinks(createTableCell(row, "", "contact-cell"), lead.email, "email");
       addContactLinks(createTableCell(row, "", "contact-cell"), lead.phone, "phone");
 
@@ -360,7 +361,7 @@
       table.className = "lead-table";
       const header = document.createElement("thead");
       const headerRow = document.createElement("tr");
-      ["Author", "Posted", "Key details", "Google Form", "Email", "Phone", "Private contact"].forEach(label => {
+      ["Author", "Posted", "Key details", "Email", "Phone", "Private contact"].forEach(label => {
         const cell = addText(headerRow, "th", label);
         cell.scope = "col";
       });
