@@ -74,7 +74,7 @@
 
     input[type="search"] { padding-left: 39px; }
     input[type="search"]:focus, select:focus { border-color: var(--blue); box-shadow: 0 0 0 3px #155eef20; }
-    .filter { flex: 0 1 190px; }
+    .filter { flex: 0 1 230px; }
 
     .upload-button {
       display: inline-flex;
@@ -131,17 +131,26 @@
 
     .lead-table tr:last-child td { border-bottom: 0; }
     .lead-table tbody tr:hover { background: #f8fbff; }
-    .author-cell { min-width: 150px; font-weight: 700; }
-    .date-cell { min-width: 100px; color: var(--muted); white-space: nowrap; }
-    .content-cell { min-width: 340px; max-width: 560px; white-space: pre-wrap; overflow-wrap: anywhere; }
-    .form-links { margin-top: 8px; white-space: normal; font-size: 13px; font-weight: 500; }
-    .contact-cell { min-width: 150px; overflow-wrap: anywhere; }
-    .connect-cell { min-width: 175px; }
+    .link-cell { min-width: 120px; white-space: nowrap; }
+    .poster-cell { min-width: 170px; font-weight: 650; }
+    .req-cell { min-width: 320px; max-width: 480px; overflow-wrap: anywhere; }
+    .loc-cell { min-width: 140px; }
+    .contact-cell { min-width: 120px; overflow-wrap: break-word; white-space: nowrap; }
+    .other-cell { min-width: 220px; max-width: 340px; overflow-wrap: anywhere; font-size: 13px; }
+    .other-cell ul { margin: 0; padding-left: 16px; }
+    .other-cell li + li { margin-top: 3px; }
+    .small-cell { min-width: 120px; }
+    .age-cell { min-width: 80px; color: var(--muted); white-space: nowrap; }
+    .cat-cell { min-width: 150px; }
+    .muted { color: #94a3b8; }
     .lead-table a { color: var(--blue); text-decoration: none; overflow-wrap: anywhere; }
     .lead-table a:hover { text-decoration: underline; }
-    .profile-link { display: block; margin-top: 5px; font-size: 12px; font-weight: 500; }
-    .badge { display: inline-block; padding: 2px 8px; color: #075985; background: #e0f2fe; border-radius: 999px; font-size: 12px; font-weight: 650; }
-    .badge.no { color: #475569; background: #f1f5f9; }
+    .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 650; white-space: nowrap; }
+    .cat-genai { color: #6d28d9; background: #ede9fe; }
+    .cat-ml { color: #075985; background: #e0f2fe; }
+    .cat-ds { color: #166534; background: #dcfce7; }
+    .cat-bi { color: #9a3412; background: #ffedd5; }
+    .cat-other { color: #475569; background: #f1f5f9; }
 
     .empty {
       padding: 48px 22px;
@@ -175,13 +184,16 @@
     <section class="toolbar" aria-label="Search and filter leads">
       <label class="search-wrap">
         <span aria-hidden="true">⌕</span>
-        <input id="search" type="search" placeholder="Search posts, names, email, phone…" autocomplete="off" aria-label="Search leads">
+        <input id="search" type="search" placeholder="Search requirements, company, location, email, phone…" autocomplete="off" aria-label="Search leads">
       </label>
       <label class="filter">
-        <select id="connect-filter" aria-label="Filter by private connection">
-          <option value="">All connection preferences</option>
-          <option value="Yes">Open to private contact</option>
-          <option value="No">No private contact mentioned</option>
+        <select id="category-filter" aria-label="Filter by category">
+          <option value="">All categories</option>
+          <option>Generative AI &amp; LLMs</option>
+          <option>AI &amp; Machine Learning</option>
+          <option>Data Science &amp; Analytics</option>
+          <option>BI &amp; Data Visualization</option>
+          <option>Other</option>
         </select>
       </label>
       <div>
@@ -204,9 +216,20 @@
   </main>
 
   <script>
+    const COLUMNS = [
+      "LinkedIn Post Link", "Company / Poster", "Training Requirements", "Location / Mode",
+      "Email", "WhatsApp/Mobile no", "Other Contact Details", "Duration",
+      "Date of Training", "Post Age", "Category"
+    ];
+    const CATEGORY_CLASSES = {
+      "Generative AI & LLMs": "cat-genai",
+      "AI & Machine Learning": "cat-ml",
+      "Data Science & Analytics": "cat-ds",
+      "BI & Data Visualization": "cat-bi"
+    };
     const fileInput = document.getElementById("file");
     const searchInput = document.getElementById("search");
-    const connectFilter = document.getElementById("connect-filter");
+    const categoryFilter = document.getElementById("category-filter");
     const results = document.getElementById("results");
     const counts = document.getElementById("counts");
     const filename = document.getElementById("filename");
@@ -214,143 +237,137 @@
     let leads = [];
 
     function normalizeLead(item) {
-      return {
-        author: item["Author Name"] || item.author || "",
-        date: item["Posted Date"] || item.post_date || "",
-        postedAt: Date.parse(item["Posted At"] || item.posted_at || "") || 0,
-        content: item["Training Needs & requirement"] || item.content || "",
-        googleForm: item["Google Form URL"] || item.google_form_url || "",
-        email: item["Contact Email"] || item.email || "",
-        phone: item["Contact Phone / Mobile"] || item.phone || "",
-        connect: item["Connect Privately"] || item.connect_privately || "No",
-        profile: item["Author Profile URL"] || item.author_profile_url || "",
-        postUrl: item["Post URL"] || item.post_url || ""
-      };
+      const lead = {};
+      COLUMNS.forEach(column => { lead[column] = String(item[column] ?? ""); });
+      lead.postedAt = Date.parse(item["Posted At"] || "") || 0;
+      lead.searchText = COLUMNS.map(column => lead[column]).join(" ").toLocaleLowerCase();
+      return lead;
     }
 
-    function addText(parent, tag, text, className) {
-      const element = document.createElement(tag);
-      element.textContent = text;
-      if (className) element.className = className;
-      parent.appendChild(element);
-      return element;
+    function isSafeUrl(url) {
+      return /^https:\/\//i.test(url);
     }
 
-    function addContactLinks(container, value, kind) {
-      String(value || "").split(";").map(value => value.trim()).filter(Boolean).forEach(value => {
-        if (container.childNodes.length) container.append(" · ");
-        const link = document.createElement("a");
-        link.textContent = value;
-        if (kind === "email") {
-          link.href = "mailto:" + value;
-        } else {
-          link.href = "tel:" + value.replace(/[^\d+]/g, "");
-        }
-        container.appendChild(link);
-      });
+    function addLink(parent, url, text) {
+      const link = document.createElement("a");
+      link.href = url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = text;
+      link.title = url;
+      parent.appendChild(link);
+      return link;
     }
 
-    function addGoogleFormLinks(container, value) {
-      const urls = String(value || "").split(";").map(url => url.trim()).filter(Boolean);
-      urls.forEach(url => {
-        if (!/^https:\/\/(?:docs\.google\.com\/forms\/|forms\.gle\/)/i.test(url)) return;
-        if (container.childNodes.length) container.append(" · ");
-        const link = document.createElement("a");
-        link.href = url;
-        link.target = "_blank";
-        link.rel = "noopener noreferrer";
-        link.textContent = "Open Google Form";
-        link.title = url;
-        container.appendChild(link);
-      });
+    function cell(row, className) {
+      const td = document.createElement("td");
+      td.className = className;
+      row.appendChild(td);
+      return td;
+    }
+
+    function textCell(row, value, className) {
+      const td = cell(row, className);
+      if (value) td.textContent = value;
+      else td.innerHTML = '<span class="muted">—</span>';
+      return td;
     }
 
     function formatAge(timestamp) {
       const minutes = Math.max(0, Math.floor((Date.now() - timestamp) / 60000));
-      if (minutes < 60) return minutes < 1 ? "just now" : minutes + "m ago";
+      if (minutes < 60) return minutes < 1 ? "just now" : minutes + "m";
       const hours = Math.floor(minutes / 60);
-      if (hours < 24) return hours + "h ago";
+      if (hours < 24) return hours + "h";
       const days = Math.floor(hours / 24);
-      if (days < 7) return days + "d ago";
-      if (days < 30) return Math.floor(days / 7) + "w ago";
-      return new Date(timestamp).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+      if (days < 7) return days + "d";
+      if (days < 30) return Math.floor(days / 7) + "w";
+      if (days < 365) return Math.floor(days / 30) + "mo";
+      return Math.floor(days / 365) + "y";
     }
 
-    function createTableCell(row, text, className) {
-      const cell = document.createElement("td");
-      if (className) cell.className = className;
-      if (text) cell.textContent = text;
-      row.appendChild(cell);
-      return cell;
+    function contactList(td, value, separator, kind) {
+      const items = value.split(separator).map(item => item.trim()).filter(Boolean);
+      if (!items.length) { td.innerHTML = '<span class="muted">—</span>'; return; }
+      items.forEach((item, index) => {
+        if (index) td.appendChild(document.createElement("br"));
+        const link = document.createElement("a");
+        link.textContent = item;
+        link.href = kind === "email" ? "mailto:" + item : "tel:" + item;
+        td.appendChild(link);
+      });
+    }
+
+    function otherContacts(td, value) {
+      const items = value.split(";").map(item => item.trim()).filter(Boolean);
+      if (!items.length) { td.innerHTML = '<span class="muted">—</span>'; return; }
+      const list = document.createElement("ul");
+      items.forEach(item => {
+        const li = document.createElement("li");
+        const match = item.match(/^(.*?)(https:\/\/\S+)$/i);
+        if (match && isSafeUrl(match[2])) {
+          const label = match[1].replace(/[:\s]+$/, "");
+          const url = match[2];
+          let text = label || url.replace(/^https:\/\/(www\.)?/i, "").replace(/\/$/, "");
+          if (/forms\.gle|docs\.google\.com\/forms/i.test(url) && !label) text = "Google Form";
+          addLink(li, url, text);
+        } else {
+          li.textContent = item;
+        }
+        list.appendChild(li);
+      });
+      td.appendChild(list);
     }
 
     function createLeadRow(lead) {
       const row = document.createElement("tr");
-      const authorCell = createTableCell(row, lead.author || "Unknown author", "author-cell");
-      const profileUrl = String(lead.profile || "");
-      if (/^https:\/\/(?:[\w-]+\.)?linkedin\.com\/(?:in|company)\//i.test(profileUrl)) {
-        const profileLink = document.createElement("a");
-        profileLink.className = "profile-link";
-        profileLink.href = profileUrl;
-        profileLink.target = "_blank";
-        profileLink.rel = "noopener noreferrer";
-        profileLink.textContent = "LinkedIn profile";
-        authorCell.appendChild(profileLink);
-      }
-      const postUrl = String(lead.postUrl || "");
-      if (/^https:\/\/(?:lnkd\.in|(?:[\w-]+\.)?linkedin\.com)\//i.test(postUrl)) {
-        const postLink = document.createElement("a");
-        postLink.className = "profile-link";
-        postLink.href = postUrl;
-        postLink.target = "_blank";
-        postLink.rel = "noopener noreferrer";
-        postLink.textContent = "View post";
-        authorCell.appendChild(postLink);
+
+      const linkCell = cell(row, "link-cell");
+      const postLink = lead["LinkedIn Post Link"];
+      if (isSafeUrl(postLink)) {
+        addLink(linkCell, postLink, /\/in\/|\/company\//.test(postLink) ? "Poster profile" : "View post");
+      } else {
+        linkCell.innerHTML = '<span class="muted">—</span>';
       }
 
-      const dateCell = createTableCell(row, lead.postedAt ? formatAge(lead.postedAt) : lead.date, "date-cell");
+      textCell(row, lead["Company / Poster"], "poster-cell");
+      textCell(row, lead["Training Requirements"], "req-cell");
+      textCell(row, lead["Location / Mode"], "loc-cell");
+      contactList(cell(row, "contact-cell"), lead["Email"], ",", "email");
+      contactList(cell(row, "contact-cell"), lead["WhatsApp/Mobile no"], ",", "phone");
+      otherContacts(cell(row, "other-cell"), lead["Other Contact Details"]);
+      textCell(row, lead["Duration"], "small-cell");
+      textCell(row, lead["Date of Training"], "small-cell");
+
+      const ageCell = textCell(row, lead.postedAt ? formatAge(lead.postedAt) : lead["Post Age"], "age-cell");
       if (lead.postedAt) {
-        dateCell.title = new Date(lead.postedAt).toLocaleString(undefined, {
-          dateStyle: "medium", timeStyle: "short"
-        });
+        ageCell.title = "Posted " + new Date(lead.postedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
       }
-      const contentCell = createTableCell(row, lead.content || "—", "content-cell");
-      const formLinks = document.createElement("div");
-      formLinks.className = "form-links";
-      addGoogleFormLinks(formLinks, lead.googleForm);
-      if (formLinks.childElementCount) contentCell.appendChild(formLinks);
-      addContactLinks(createTableCell(row, "", "contact-cell"), lead.email, "email");
-      addContactLinks(createTableCell(row, "", "contact-cell"), lead.phone, "phone");
 
-      const connectCell = createTableCell(row, "", "connect-cell");
-      const badge = addText(
-        connectCell,
-        "span",
-        lead.connect === "Yes" ? "Yes" : "No",
-        "badge" + (lead.connect === "Yes" ? "" : " no")
-      );
-      badge.setAttribute("aria-label", "Private contact: " + lead.connect);
+      const catCell = cell(row, "cat-cell");
+      const category = lead["Category"] || "Other";
+      const badge = document.createElement("span");
+      badge.className = "badge " + (CATEGORY_CLASSES[category] || "cat-other");
+      badge.textContent = category;
+      catCell.appendChild(badge);
       return row;
     }
 
     function render() {
       const term = searchInput.value.trim().toLocaleLowerCase();
-      const connection = connectFilter.value;
-      const filtered = leads.filter(lead => {
-        const matchesText = !term || Object.values(lead).join(" ").toLocaleLowerCase().includes(term);
-        return matchesText && (!connection || lead.connect === connection);
-      });
+      const category = categoryFilter.value;
+      const filtered = leads.filter(lead =>
+        (!term || lead.searchText.includes(term)) && (!category || lead["Category"] === category)
+      );
 
-      counts.textContent = leads.length
-        ? `${filtered.length} of ${leads.length} leads`
-        : "No data loaded";
+      counts.textContent = leads.length ? `${filtered.length} of ${leads.length} leads · newest first` : "No data loaded";
       results.replaceChildren();
 
       if (!filtered.length) {
         const empty = document.createElement("div");
         empty.className = "empty";
-        addText(empty, "strong", leads.length ? "No matching leads" : "No leads loaded");
-        addText(empty, "span", leads.length ? "Try another search or filter." : "Use Load another JSON to select a local file.");
+        const strong = document.createElement("strong");
+        strong.textContent = leads.length ? "No matching leads" : "No leads loaded";
+        empty.append(strong, leads.length ? "Try another search or category." : "Use Load another JSON to select a local file.");
         results.appendChild(empty);
         return;
       }
@@ -359,33 +376,25 @@
       wrapper.className = "table-wrap";
       const table = document.createElement("table");
       table.className = "lead-table";
-      const header = document.createElement("thead");
-      const headerRow = document.createElement("tr");
-      ["Author", "Posted", "Key details", "Email", "Phone", "Private contact"].forEach(label => {
-        const cell = addText(headerRow, "th", label);
-        cell.scope = "col";
+      const headerRow = table.createTHead().insertRow();
+      COLUMNS.forEach(label => {
+        const th = document.createElement("th");
+        th.scope = "col";
+        th.textContent = label;
+        headerRow.appendChild(th);
       });
-      header.appendChild(headerRow);
-      table.appendChild(header);
-      const body = document.createElement("tbody");
-      const fragment = document.createDocumentFragment();
-      filtered.forEach(lead => fragment.appendChild(createLeadRow(lead)));
-      body.appendChild(fragment);
-      table.appendChild(body);
+      const body = table.createTBody();
+      filtered.forEach(lead => body.appendChild(createLeadRow(lead)));
       wrapper.appendChild(table);
       results.appendChild(wrapper);
     }
 
     function importRows(imported, source) {
-      const rows = Array.isArray(imported)
-        ? imported
-        : imported && Array.isArray(imported.posts)
-          ? imported.posts
-          : null;
+      const rows = Array.isArray(imported) ? imported : null;
       if (!rows || rows.some(item => !item || typeof item !== "object" || Array.isArray(item))) {
-        throw new Error("Expected an array of leads or an object containing a posts array.");
+        throw new Error("Expected an array of leads.");
       }
-      // Newest posts first; leads without a known posting time go last, in file order.
+      // Newest posts first; leads without a known posting time go last.
       leads = rows.map(normalizeLead).sort((a, b) => (b.postedAt || -Infinity) - (a.postedAt || -Infinity) || 0);
       filename.textContent = source;
       message.textContent = "";
@@ -395,9 +404,7 @@
     async function loadPublishedLeads() {
       try {
         const response = await fetch("./linkedin_training_leads.json", { cache: "no-store" });
-        if (!response.ok) {
-          throw new Error("HTTP " + response.status);
-        }
+        if (!response.ok) throw new Error("HTTP " + response.status);
         importRows(await response.json(), "linkedin_training_leads.json (auto-loaded)");
       } catch (error) {
         message.textContent = "Automatic load failed: " + error.message + ". Select a JSON file instead.";
@@ -417,7 +424,7 @@
     });
 
     searchInput.addEventListener("input", render);
-    connectFilter.addEventListener("change", render);
+    categoryFilter.addEventListener("change", render);
     loadPublishedLeads();
   </script>
 </body>
