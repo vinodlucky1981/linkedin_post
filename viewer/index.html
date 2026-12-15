@@ -39,7 +39,6 @@
 
     h1 { margin: 0; font-size: clamp(28px, 4vw, 38px); letter-spacing: -1px; }
     .subtitle { margin: 7px 0 0; color: var(--muted); }
-    .privacy { color: #176b45; font-size: 13px; font-weight: 650; }
 
     .toolbar {
       display: flex;
@@ -75,24 +74,6 @@
     input[type="search"] { padding-left: 39px; }
     input[type="search"]:focus, select:focus { border-color: var(--blue); box-shadow: 0 0 0 3px #155eef20; }
     .filter { flex: 0 1 230px; }
-
-    .upload-button {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-height: 44px;
-      padding: 9px 16px;
-      color: white;
-      background: var(--blue);
-      border: 0;
-      border-radius: 9px;
-      font-weight: 650;
-      cursor: pointer;
-    }
-
-    .upload-button:hover { background: #004eeb; }
-    .file-input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
-    .file-input:focus + .upload-button { outline: 3px solid #155eef55; outline-offset: 2px; }
 
     .summary {
       display: flex;
@@ -167,7 +148,7 @@
       .shell { padding: 26px 6px 44px; }
       header { flex-direction: column; gap: 8px; }
       .toolbar { padding: 12px; }
-      .filter, .upload-button { flex: 1 1 100%; }
+      .filter { flex: 1 1 100%; }
     }
   </style>
 </head>
@@ -178,7 +159,6 @@
         <h1>Training leads</h1>
         <p class="subtitle">Search and review AI &amp; machine-learning trainer opportunities.</p>
       </div>
-      <div class="privacy">Public leads table</div>
     </header>
 
     <section class="toolbar" aria-label="Search and filter leads">
@@ -196,15 +176,10 @@
           <option>Other</option>
         </select>
       </label>
-      <div>
-        <input class="file-input" id="file" type="file" accept=".json,application/json">
-        <label class="upload-button" for="file">Load another JSON</label>
-      </div>
     </section>
 
     <section class="summary" aria-live="polite">
       <span id="counts">No data loaded</span>
-      <span id="filename"></span>
       <span id="message" class="message" role="status"></span>
     </section>
     <section id="results" class="results" aria-label="Training lead results">
@@ -227,12 +202,10 @@
       "Data Science & Analytics": "cat-ds",
       "BI & Data Visualization": "cat-bi"
     };
-    const fileInput = document.getElementById("file");
     const searchInput = document.getElementById("search");
     const categoryFilter = document.getElementById("category-filter");
     const results = document.getElementById("results");
     const counts = document.getElementById("counts");
-    const filename = document.getElementById("filename");
     const message = document.getElementById("message");
     let leads = [];
 
@@ -367,7 +340,7 @@
         empty.className = "empty";
         const strong = document.createElement("strong");
         strong.textContent = leads.length ? "No matching leads" : "No leads loaded";
-        empty.append(strong, leads.length ? "Try another search or category." : "Use Load another JSON to select a local file.");
+        empty.append(strong, leads.length ? "Try another search or category." : "The leads could not be loaded. Please refresh the page.");
         results.appendChild(empty);
         return;
       }
@@ -396,7 +369,6 @@
       }
       // Newest posts first; leads without a known posting time go last.
       leads = rows.map(normalizeLead).sort((a, b) => (b.postedAt || -Infinity) - (a.postedAt || -Infinity) || 0);
-      filename.textContent = source;
       message.textContent = "";
       render();
     }
@@ -407,21 +379,11 @@
         if (!response.ok) throw new Error("HTTP " + response.status);
         importRows(await response.json(), "linkedin_training_leads.json (auto-loaded)");
       } catch (error) {
-        message.textContent = "Automatic load failed: " + error.message + ". Select a JSON file instead.";
+        message.textContent = "Automatic load failed: " + error.message + ". Please refresh the page.";
         render();
       }
     }
 
-    fileInput.addEventListener("change", async () => {
-      const file = fileInput.files && fileInput.files[0];
-      if (!file) return;
-      message.textContent = "";
-      try {
-        importRows(JSON.parse(await file.text()), file.name);
-      } catch (error) {
-        message.textContent = "Could not load JSON: " + error.message;
-      }
-    });
 
     searchInput.addEventListener("input", render);
     categoryFilter.addEventListener("change", render);
