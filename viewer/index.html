@@ -222,7 +222,8 @@
         email: item["Contact Email"] || item.email || "",
         phone: item["Contact Phone / Mobile"] || item.phone || "",
         connect: item["Connect Privately"] || item.connect_privately || "No",
-        profile: item["Author Profile URL"] || item.author_profile_url || ""
+        profile: item["Author Profile URL"] || item.author_profile_url || "",
+        postUrl: item["Post URL"] || item.post_url || ""
       };
     }
 
@@ -283,6 +284,16 @@
         profileLink.rel = "noopener noreferrer";
         profileLink.textContent = "LinkedIn profile";
         authorCell.appendChild(profileLink);
+      }
+      const postUrl = String(lead.postUrl || "");
+      if (/^https:\/\/(?:lnkd\.in|(?:[\w-]+\.)?linkedin\.com)\//i.test(postUrl)) {
+        const postLink = document.createElement("a");
+        postLink.className = "profile-link";
+        postLink.href = postUrl;
+        postLink.target = "_blank";
+        postLink.rel = "noopener noreferrer";
+        postLink.textContent = "View post";
+        authorCell.appendChild(postLink);
       }
 
       createTableCell(row, lead.date, "date-cell");
