@@ -217,6 +217,7 @@
       return {
         author: item["Author Name"] || item.author || "",
         date: item["Posted Date"] || item.post_date || "",
+        postedAt: Date.parse(item["Posted At"] || item.posted_at || "") || 0,
         content: item["Training Needs & requirement"] || item.content || "",
         googleForm: item["Google Form URL"] || item.google_form_url || "",
         email: item["Contact Email"] || item.email || "",
@@ -264,6 +265,17 @@
       });
     }
 
+    function formatAge(timestamp) {
+      const minutes = Math.max(0, Math.floor((Date.now() - timestamp) / 60000));
+      if (minutes < 60) return minutes < 1 ? "just now" : minutes + "m ago";
+      const hours = Math.floor(minutes / 60);
+      if (hours < 24) return hours + "h ago";
+      const days = Math.floor(hours / 24);
+      if (days < 7) return days + "d ago";
+      if (days < 30) return Math.floor(days / 7) + "w ago";
+      return new Date(timestamp).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+    }
+
     function createTableCell(row, text, className) {
       const cell = document.createElement("td");
       if (className) cell.className = className;
@@ -296,7 +308,12 @@
         authorCell.appendChild(postLink);
       }
 
-      createTableCell(row, lead.date, "date-cell");
+      const dateCell = createTableCell(row, lead.postedAt ? formatAge(lead.postedAt) : lead.date, "date-cell");
+      if (lead.postedAt) {
+        dateCell.title = new Date(lead.postedAt).toLocaleString(undefined, {
+          dateStyle: "medium", timeStyle: "short"
+        });
+      }
       createTableCell(row, lead.content || "—", "content-cell");
       const formCell = createTableCell(row, "", "form-cell");
       addGoogleFormLinks(formCell, lead.googleForm);
@@ -367,7 +384,8 @@
       if (!rows || rows.some(item => !item || typeof item !== "object" || Array.isArray(item))) {
         throw new Error("Expected an array of leads or an object containing a posts array.");
       }
-      leads = rows.map(normalizeLead);
+      // Newest posts first; leads without a known posting time go last, in file order.
+      leads = rows.map(normalizeLead).sort((a, b) => (b.postedAt || -Infinity) - (a.postedAt || -Infinity) || 0);
       filename.textContent = source;
       message.textContent = "";
       render();
