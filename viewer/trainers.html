@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7fb">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Trainers | MyCommunity4U</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #17243b;
+      --muted: #64748b;
+      --line: #e2e8f0;
+      --blue: #155eef;
+      --surface: #fff;
+      --background: #f5f7fb;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--background); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    input, select { font: inherit; }
+    .shell { width: 100%; margin: 0; padding: 38px 8px 64px; }
+    header { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; margin-bottom: 26px; }
+    h1 { margin: 0; font-size: clamp(28px, 4vw, 38px); letter-spacing: -1px; }
+    .subtitle { margin: 7px 0 0; color: var(--muted); }
+    .nav { display: flex; gap: 8px; flex-wrap: wrap; }
+    .nav a { padding: 8px 14px; border: 1px solid #cbd5e1; border-radius: 9px; background: var(--surface); color: var(--ink); font-weight: 600; white-space: nowrap; text-decoration: none; }
+    .nav a[aria-current="page"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 4px 14px #17243b08; }
+    .search-wrap { position: relative; flex: 1 1 300px; }
+    .search-wrap span { position: absolute; top: 10px; left: 13px; color: var(--muted); pointer-events: none; }
+    input[type="search"], select { width: 100%; min-height: 44px; padding: 9px 12px; color: var(--ink); background: #fff; border: 1px solid #cbd5e1; border-radius: 9px; outline: none; }
+    input[type="search"] { padding-left: 39px; }
+    input[type="search"]:focus, select:focus { border-color: var(--blue); box-shadow: 0 0 0 3px #155eef20; }
+    .filter { flex: 0 1 220px; }
+    .check { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--ink); white-space: nowrap; cursor: pointer; }
+    .check input { width: 18px; height: 18px; accent-color: var(--blue); }
+
+    .summary { display: flex; flex-wrap: wrap; gap: 8px 20px; min-height: 48px; align-items: center; color: var(--muted); font-size: 14px; }
+    .summary strong { color: var(--ink); }
+
+    .table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 4px 14px #17243b08; }
+    table { width: 100%; border-collapse: separate; border-spacing: 0; }
+    th, td { padding: 11px 14px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { position: sticky; top: 0; z-index: 1; color: #475569; background: #f8fafc; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
+    tr:last-child td { border-bottom: 0; }
+    tbody tr:hover { background: #f8fbff; }
+    td a { color: var(--blue); text-decoration: none; }
+    td a:hover { text-decoration: underline; }
+    .name-cell { min-width: 180px; font-weight: 650; }
+    .desig-cell { min-width: 320px; max-width: 560px; overflow-wrap: anywhere; }
+    .loc-cell { min-width: 170px; }
+    .skills-cell { min-width: 200px; }
+    .date-cell { color: var(--muted); white-space: nowrap; }
+    .tag { display: inline-block; margin: 0 4px 4px 0; padding: 1px 8px; border-radius: 999px; background: #eef2f7; color: #334155; font-size: 12px; font-weight: 600; white-space: nowrap; }
+    .muted { color: #94a3b8; }
+    .more { display: block; margin: 16px auto 0; padding: 10px 18px; border: 1px solid #cbd5e1; border-radius: 9px; background: var(--surface); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+    .empty { padding: 48px 22px; color: var(--muted); text-align: center; background: var(--surface); border: 1px dashed #cbd5e1; border-radius: 14px; }
+    .empty strong { display: block; margin-bottom: 5px; color: var(--ink); font-size: 17px; }
+    .login { max-width: 400px; margin: 8vh auto 0; padding: 30px 28px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 10px 30px #17243b14; }
+    .login h2 { margin: 0 0 6px; font-size: 22px; letter-spacing: -.4px; }
+    .login p { margin: 0 0 18px; color: var(--muted); font-size: 14px; }
+    .login label { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; }
+    .login input { width: 100%; min-height: 44px; padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 9px; outline: none; }
+    .login input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px #155eef20; }
+    .login button, .signout { margin-top: 14px; width: 100%; min-height: 44px; border: 0; border-radius: 9px; background: var(--ink); color: #fff; font: inherit; font-weight: 650; cursor: pointer; }
+    .login button:disabled { opacity: .6; cursor: progress; }
+    .login .error { margin-top: 12px; color: #b42318; font-size: 14px; min-height: 20px; }
+    .signout { width: auto; margin: 0; padding: 0 14px; min-height: 40px; background: none; color: var(--blue); }
+    [hidden] { display: none !important; }
+    @media (max-width: 620px) {
+      .shell { padding: 26px 6px 44px; }
+      header { flex-direction: column; gap: 12px; }
+      .toolbar { padding: 12px; }
+      .filter { flex: 1 1 100%; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div>
+        <h1>Trainers</h1>
+        <p class="subtitle">Trainers found through LinkedIn people search, with their headline and location.</p>
+      </div>
+      <nav class="nav" aria-label="Pages">
+        <a href="./">Leads table</a>
+        <a href="./dashboard.html">Dashboard</a>
+        <a href="./trainers.html" aria-current="page">Trainers</a>
+      </nav>
+    </header>
+
+    <form class="login" id="login">
+      <h2>Sign in to see trainers</h2>
+      <p>This list is protected. Enter the password to view it.</p>
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password" required autofocus>
+      <button type="submit" id="login-button">Sign in</button>
+      <div class="error" id="login-error" role="alert"></div>
+    </form>
+
+    <div id="content" hidden>
+    <section class="toolbar" aria-label="Search and filter trainers">
+      <label class="search-wrap">
+        <span aria-hidden="true">⌕</span>
+        <input id="search" type="search" placeholder="Search name, designation, location…" autocomplete="off" aria-label="Search trainers">
+      </label>
+      <label class="filter"><select id="city" aria-label="Filter by city"><option value="">All cities</option></select></label>
+      <label class="filter"><select id="skill" aria-label="Filter by skill"><option value="">All skills</option></select></label>
+      <label class="check"><input id="trainers-only" type="checkbox"> Only headlines that mention training</label>
+      <button class="signout" id="signout" type="button">Sign out</button>
+    </section>
+
+    <section class="summary" aria-live="polite"><span id="counts">Loading…</span></section>
+    <section id="results"></section>
+    </div>
+  </main>
+
+  <script>
+    const PAGE_SIZE = 200;
+    const $ = id => document.getElementById(id);
+    const TRAINER_WORDS = /train|teach|educator|mentor|faculty|instructor|tutor|coach|lecturer|professor/i;
+    let trainers = [];
+    let shown = PAGE_SIZE;
+
+    // A city filter can come from a link: trainers.html?city=Pune&skill=Python
+    const params = new URLSearchParams(location.search);
+
+    function fillSelect(select, counts) {
+      [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+        .forEach(([value, n]) => select.append(new Option(`${value} (${n})`, value)));
+    }
+
+    function tally(values) {
+      const counts = new Map();
+      values.forEach(v => v && counts.set(v, (counts.get(v) || 0) + 1));
+      return counts;
+    }
+
+    function cell(row, className, content) {
+      const td = row.insertCell();
+      td.className = className;
+      if (content == null || content === "") td.innerHTML = '<span class="muted">—</span>';
+      else if (typeof content === "string") td.textContent = content;
+      else td.append(content);
+      return td;
+    }
+
+    function render() {
+      const term = $("search").value.trim().toLocaleLowerCase();
+      const city = $("city").value, skill = $("skill").value, onlyTrainers = $("trainers-only").checked;
+      const filtered = trainers.filter(t =>
+        (!term || t.searchText.includes(term)) && (!city || t.City === city)
+        && (!skill || t.Skills.includes(skill)) && (!onlyTrainers || t.isTrainer));
+      $("counts").innerHTML = "";
+      $("counts").append(Object.assign(document.createElement("strong"), { textContent: filtered.length.toLocaleString("en-IN") }),
+        ` of ${trainers.length.toLocaleString("en-IN")} trainers`);
+
+      const results = $("results");
+      results.replaceChildren();
+      if (!filtered.length) {
+        results.innerHTML = '<div class="empty"><strong>No matching trainers</strong>Try another search, city or skill.</div>';
+        return;
+      }
+      const wrap = Object.assign(document.createElement("div"), { className: "table-wrap" });
+      const table = document.createElement("table");
+      const head = table.createTHead().insertRow();
+      ["Name", "Designation", "Location", "Skills", "First seen"].forEach(label => {
+        const th = document.createElement("th"); th.scope = "col"; th.textContent = label; head.append(th);
+      });
+      const body = table.createTBody();
+      filtered.slice(0, shown).forEach(t => {
+        const row = body.insertRow();
+        let name = t.Name;
+        if (/^https:\/\/(www\.)?linkedin\.com\/in\//i.test(t["Profile URL"])) {
+          name = Object.assign(document.createElement("a"), { href: t["Profile URL"], target: "_blank", rel: "noopener noreferrer", textContent: t.Name });
+        }
+        cell(row, "name-cell", name);
+        cell(row, "desig-cell", t.Designation);
+        cell(row, "loc-cell", t.Location);
+        const tags = document.createDocumentFragment();
+        t.Skills.forEach(s => tags.append(Object.assign(document.createElement("span"), { className: "tag", textContent: s })));
+        cell(row, "skills-cell", t.Skills.length ? tags : "");
+        cell(row, "date-cell", t["First Seen"]);
+      });
+      wrap.append(table);
+      results.append(wrap);
+      if (filtered.length > shown) {
+        const more = Object.assign(document.createElement("button"), { className: "more", type: "button",
+          textContent: `Show more (${(filtered.length - shown).toLocaleString("en-IN")} left)` });
+        more.addEventListener("click", () => { shown += PAGE_SIZE; render(); });
+        results.append(more);
+      }
+    }
+
+    // The trainer list is published encrypted (AES-256-GCM, key from the password
+    // via PBKDF2-SHA256), so it can only be read with the password.
+    const SESSION_KEY = "trainers-password";
+    const fromB64 = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
+
+    async function decryptTrainers(password) {
+      const response = await fetch("./trainers.enc.json", { cache: "no-store" });
+      if (!response.ok) throw new Error("The trainer list could not be loaded (HTTP " + response.status + ").");
+      const envelope = await response.json();
+      const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"]);
+      const key = await crypto.subtle.deriveKey(
+        { name: "PBKDF2", hash: "SHA-256", salt: fromB64(envelope.salt), iterations: envelope.iterations },
+        material, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+      let plain;
+      try {
+        plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: fromB64(envelope.iv) }, key, fromB64(envelope.data));
+      } catch {
+        throw new Error("Wrong password. Please try again.");
+      }
+      return JSON.parse(new TextDecoder().decode(plain));
+    }
+
+    async function signIn(password) {
+      const button = $("login-button");
+      button.disabled = true;
+      button.textContent = "Checking…";
+      $("login-error").textContent = "";
+      try {
+        const rows = await decryptTrainers(password);
+        // Remembered only in this browser tab, until it is closed or "Sign out".
+        sessionStorage.setItem(SESSION_KEY, password);
+        $("login").hidden = true;
+        $("content").hidden = false;
+        show(rows);
+      } catch (error) {
+        sessionStorage.removeItem(SESSION_KEY);
+        $("login-error").textContent = error.message;
+        $("password").select();
+      } finally {
+        button.disabled = false;
+        button.textContent = "Sign in";
+      }
+    }
+
+    function show(rows) {
+      trainers = rows.map(r => ({
+        ...r,
+        Skills: Array.isArray(r.Skills) ? r.Skills : [],
+        isTrainer: TRAINER_WORDS.test(r.Designation || ""),
+        searchText: [r.Name, r.Designation, r.Location].join(" ").toLocaleLowerCase(),
+      })).sort((a, b) => Number(b.isTrainer) - Number(a.isTrainer) || a.Name.localeCompare(b.Name));
+      fillSelect($("city"), tally(trainers.map(t => t.City)));
+      fillSelect($("skill"), tally(trainers.flatMap(t => t.Skills)));
+      if (params.get("city")) $("city").value = params.get("city");
+      if (params.get("skill")) $("skill").value = params.get("skill");
+      render();
+    }
+
+    $("login").addEventListener("submit", event => { event.preventDefault(); signIn($("password").value); });
+    $("signout").addEventListener("click", () => { sessionStorage.removeItem(SESSION_KEY); location.reload(); });
+
+    ["search", "city", "skill", "trainers-only"].forEach(id =>
+      $(id).addEventListener(id === "search" ? "input" : "change", () => { shown = PAGE_SIZE; render(); }));
+    if (sessionStorage.getItem(SESSION_KEY)) signIn(sessionStorage.getItem(SESSION_KEY));
+  </script>
+</body>
+</html>
