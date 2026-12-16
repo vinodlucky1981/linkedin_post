@@ -86,6 +86,16 @@
     }
 
     .summary strong { color: var(--ink); }
+    .nav { display: flex; gap: 8px; flex-wrap: wrap; }
+    .nav a {
+      padding: 8px 14px; border: 1px solid #cbd5e1; border-radius: 9px; background: var(--surface);
+      color: var(--ink); font-weight: 600; white-space: nowrap; text-decoration: none;
+    }
+    .nav a[aria-current="page"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .chip {
+      display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 0; border-radius: 999px;
+      background: var(--ink); color: #fff; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
     .message { color: #9a3412; }
 
     .table-wrap {
@@ -159,6 +169,10 @@
         <h1>Training leads</h1>
         <p class="subtitle">Search and review LinkedIn posts from people looking for trainers.</p>
       </div>
+      <nav class="nav" aria-label="Pages">
+        <a href="./" aria-current="page">Leads table</a>
+        <a href="./dashboard.html">Dashboard</a>
+      </nav>
     </header>
 
     <section class="toolbar" aria-label="Search and filter leads">
@@ -180,6 +194,7 @@
 
     <section class="summary" aria-live="polite">
       <span id="counts">No data loaded</span>
+      <span id="link-filters"></span>
       <span id="message" class="message" role="status"></span>
     </section>
     <section id="results" class="results" aria-label="Training lead results">
@@ -208,11 +223,36 @@
     const counts = document.getElementById("counts");
     const message = document.getElementById("message");
     let leads = [];
+    // Filters passed from the dashboard's "See posts" links: ?skill=Python&city=Pune
+    const params = new URLSearchParams(location.search);
+    const linkFilters = { skill: params.get("skill") || "", city: params.get("city") || "" };
+
+    function renderLinkFilters() {
+      const holder = document.getElementById("link-filters");
+      holder.replaceChildren();
+      [["skill", "Skill"], ["city", "City"]].forEach(([key, label]) => {
+        if (!linkFilters[key]) return;
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "chip";
+        chip.title = "Remove this filter";
+        chip.textContent = `${label}: ${linkFilters[key]} ✕`;
+        chip.addEventListener("click", () => {
+          linkFilters[key] = "";
+          params.delete(key);
+          history.replaceState(null, "", location.pathname + (params.toString() ? "?" + params : ""));
+          render();
+        });
+        holder.append(chip, " ");
+      });
+    }
 
     function normalizeLead(item) {
       const lead = {};
       COLUMNS.forEach(column => { lead[column] = String(item[column] ?? ""); });
       lead.postedAt = Date.parse(item["Posted At"] || "") || 0;
+      lead.skills = Array.isArray(item["Skills"]) ? item["Skills"] : [];
+      lead.cities = Array.isArray(item["Cities"]) ? item["Cities"] : [];
       lead.searchText = COLUMNS.map(column => lead[column]).join(" ").toLocaleLowerCase();
       return lead;
     }
@@ -330,7 +370,10 @@
       const category = categoryFilter.value;
       const filtered = leads.filter(lead =>
         (!term || lead.searchText.includes(term)) && (!category || lead["Category"] === category)
+        && (!linkFilters.skill || lead.skills.includes(linkFilters.skill))
+        && (!linkFilters.city || lead.cities.includes(linkFilters.city))
       );
+      renderLinkFilters();
 
       counts.textContent = leads.length ? `${filtered.length} of ${leads.length} leads · newest first` : "No data loaded";
       results.replaceChildren();

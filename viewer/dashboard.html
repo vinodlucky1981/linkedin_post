@@ -1,0 +1,664 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7fb">
+  <title>Trainer Demand Dashboard | MyCommunity4U</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #17243b;
+      --muted: #64748b;
+      --line: #e2e8f0;
+      --link: #155eef;
+      --surface: #fff;
+      --background: #f5f7fb;
+      /* chart roles */
+      --grid: #e7e7e7;
+      --track: #f1f4f8;
+      --series-1: #257de0;
+      --series-2: #f47230;
+      --series-3: #00b894;
+      --neutral: #b8c0cc;
+      --up: #006c10;
+      --down: #b42318;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--background);
+      color: var(--ink);
+      font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    button, select { font: inherit; }
+    a { color: var(--link); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .shell { max-width: 1440px; margin: 0 auto; padding: 38px 16px 64px; }
+    header { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; margin-bottom: 22px; }
+    h1 { margin: 0; font-size: clamp(28px, 4vw, 38px); letter-spacing: -1px; }
+    .subtitle { margin: 7px 0 0; color: var(--muted); }
+    .nav { display: flex; gap: 8px; flex-wrap: wrap; }
+    .nav a {
+      padding: 8px 14px; border: 1px solid #cbd5e1; border-radius: 9px; background: var(--surface);
+      color: var(--ink); font-weight: 600; white-space: nowrap;
+    }
+    .nav a[aria-current="page"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+    .filters {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 14px 16px;
+      background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+      box-shadow: 0 4px 14px #17243b08;
+    }
+    .filters label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); font-weight: 600; }
+    .filters select {
+      min-width: 170px; min-height: 40px; padding: 7px 10px; color: var(--ink); background: #fff;
+      border: 1px solid #cbd5e1; border-radius: 9px;
+    }
+    .filters select:focus { outline: none; border-color: var(--link); box-shadow: 0 0 0 3px #155eef20; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; align-self: flex-end; }
+    .chip {
+      display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 6px 12px;
+      border: 1px solid var(--ink); border-radius: 999px; background: var(--ink); color: #fff;
+      cursor: pointer; font-size: 14px; font-weight: 600;
+    }
+    .chip span { opacity: .75; }
+    .reset { align-self: flex-end; min-height: 40px; padding: 6px 12px; border: 0; background: none; color: var(--link); cursor: pointer; font-weight: 600; }
+    .updated { margin-left: auto; align-self: flex-end; color: var(--muted); font-size: 13px; padding-bottom: 9px; }
+
+    .tiles { display: grid; grid-template-columns: 1.4fr repeat(4, 1fr); gap: 14px; margin: 16px 0; }
+    .tile { padding: 18px 20px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; min-width: 0; }
+    .tile .label { color: var(--muted); font-size: 13px; font-weight: 600; }
+    .tile .value { margin-top: 4px; font-size: 26px; font-weight: 650; line-height: 1.2; overflow-wrap: anywhere; }
+    .tile.hero .value { font-size: 52px; letter-spacing: -1.5px; line-height: 1.05; }
+    .tile .note { margin-top: 6px; color: var(--muted); font-size: 13px; }
+    .delta { font-weight: 650; }
+    .delta.up { color: var(--up); }
+    .delta.down { color: var(--down); }
+
+    .grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 14px; }
+    .card { grid-column: span 6; padding: 18px 20px 20px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; min-width: 0; }
+    .card.wide { grid-column: span 12; }
+    .card.third { grid-column: span 4; }
+    .card.two-thirds { grid-column: span 8; }
+    .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
+    .card h2 { margin: 0; font-size: 17px; letter-spacing: -.2px; }
+    .card .hint { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+    .view-toggle {
+      flex: none; padding: 4px 10px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff;
+      color: var(--muted); font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .card .table-view { display: none; }
+    .card.show-table .chart-view { display: none; }
+    .card.show-table .table-view { display: block; }
+
+    /* horizontal bars */
+    .bars { display: grid; grid-template-columns: minmax(120px, max-content) 1fr; column-gap: 12px; }
+    .bar-row { display: contents; cursor: pointer; }
+    .bar-row > * { padding: 3px 0; }
+    .bar-label { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
+    .bar-track { display: flex; align-items: center; gap: 8px; min-width: 0; border-left: 1px solid #c2c2c2; }
+    .bar { height: 16px; min-width: 2px; background: var(--series-1); border-radius: 0 4px 4px 0; }
+    .bar-value { font-size: 13px; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .bar-row:hover .bar-label, .bar-row:focus-visible .bar-label { text-decoration: underline; }
+    .bar-row.dim .bar { opacity: .3; }
+    .bar-row.selected .bar-label { font-weight: 700; }
+    .group-tag { color: var(--muted); font-size: 12px; }
+
+    /* columns over time */
+    .columns { display: flex; align-items: flex-end; gap: 2px; height: 180px; padding-top: 18px; border-bottom: 1px solid #c2c2c2; position: relative; }
+    .gridline { position: absolute; left: 0; right: 0; border-top: 1px solid var(--grid); font-size: 11px; color: var(--muted); }
+    .gridline span { position: absolute; top: -16px; left: 0; background: var(--surface); padding-right: 4px; font-variant-numeric: tabular-nums; }
+    .col-slot { flex: 1; height: 100%; display: flex; align-items: flex-end; justify-content: center; position: relative; z-index: 1; }
+    .col { width: 100%; max-width: 24px; background: var(--series-1); border-radius: 4px 4px 0 0; }
+    .col-slot:hover .col { background: #1b64be; }
+    .col-axis { display: flex; gap: 2px; margin-top: 6px; font-size: 11px; color: var(--muted); }
+    .col-axis span { flex: 1; text-align: center; white-space: nowrap; overflow: visible; }
+
+    /* segmented bar */
+    .segbar { display: flex; gap: 2px; height: 28px; }
+    .seg { border-radius: 4px; color: #fff; font-size: 13px; font-weight: 650; padding: 0 8px; display: flex; align-items: center; overflow: hidden; white-space: nowrap; min-width: 0; }
+    .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px; font-size: 13px; color: var(--ink); }
+    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+    .mode-list { margin-top: 14px; display: grid; gap: 4px; font-size: 14px; }
+    .mode-list div { display: flex; justify-content: space-between; border-bottom: 1px solid var(--line); padding: 4px 0; }
+
+    /* heatmap */
+    .heat-wrap { overflow-x: auto; }
+    .heat { border-collapse: separate; border-spacing: 2px; font-size: 13px; }
+    .heat th { font-weight: 600; color: var(--muted); padding: 4px 6px; white-space: nowrap; }
+    .heat thead th { vertical-align: bottom; }
+    .heat tbody th { text-align: left; color: var(--ink); font-weight: 500; }
+    .heat td { width: 64px; min-width: 52px; height: 32px; text-align: center; border-radius: 4px; font-variant-numeric: tabular-nums; cursor: default; }
+    .heat td.zero { background: #f6f7f9; color: #c2c2c2; }
+    .heat-scale { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 12px; color: var(--muted); }
+    .heat-scale .ramp { display: flex; gap: 2px; }
+    .heat-scale .ramp i { width: 22px; height: 10px; border-radius: 2px; display: block; }
+
+    /* tables */
+    .data-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    .data-table th, .data-table td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    .data-table th { color: #475569; background: #f8fafc; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; position: sticky; top: 0; }
+    .data-table td.num, .data-table th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .data-table tbody tr:hover { background: #f8fbff; }
+    .scroll { max-height: 520px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
+    .mini-bar { display: inline-block; height: 8px; border-radius: 0 4px 4px 0; background: var(--series-1); vertical-align: middle; margin-right: 6px; }
+    .empty { padding: 26px 8px; color: var(--muted); text-align: center; }
+    .muted { color: var(--muted); }
+
+    .tooltip {
+      position: fixed; z-index: 10; pointer-events: none; max-width: 300px; padding: 8px 10px; border-radius: 8px;
+      background: #17243b; color: #fff; font-size: 13px; line-height: 1.4; box-shadow: 0 6px 18px #0003; display: none;
+    }
+    .tooltip b { display: block; margin-bottom: 2px; }
+    .footnote { margin-top: 18px; color: var(--muted); font-size: 13px; }
+
+    @media (max-width: 1100px) {
+      .tiles { grid-template-columns: repeat(2, 1fr); }
+      .tile.hero { grid-column: span 2; }
+      .card, .card.third, .card.two-thirds { grid-column: span 12; }
+    }
+    @media (max-width: 620px) {
+      .shell { padding: 26px 8px 44px; }
+      header { flex-direction: column; gap: 12px; }
+      .filters label, .filters select { width: 100%; }
+      .updated { margin-left: 0; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div>
+        <h1>Trainer demand</h1>
+        <p class="subtitle">Which skills people are looking for trainers in, where, and how the training is delivered, from LinkedIn posts.</p>
+      </div>
+      <nav class="nav" aria-label="Pages">
+        <a href="./">Leads table</a>
+        <a href="./dashboard.html" aria-current="page">Dashboard</a>
+      </nav>
+    </header>
+
+    <section class="filters" aria-label="Filters">
+      <label>Posted
+        <select id="period">
+          <option value="24">Last 24 hours</option>
+          <option value="168">Last 7 days</option>
+          <option value="720" selected>Last 30 days</option>
+          <option value="0">All time</option>
+        </select>
+      </label>
+      <label>Country
+        <select id="country"><option value="">All countries</option></select>
+      </label>
+      <label>Delivery mode
+        <select id="mode">
+          <option value="">All modes</option>
+          <option>Online</option><option>Onsite</option><option>Hybrid</option><option>Not specified</option>
+        </select>
+      </label>
+      <label>Skill area
+        <select id="group"><option value="">All skill areas</option></select>
+      </label>
+      <div class="chips" id="chips"></div>
+      <button class="reset" id="reset" type="button" hidden>Clear filters</button>
+      <span class="updated" id="updated"></span>
+    </section>
+
+    <section class="tiles" id="tiles" aria-label="Key figures"></section>
+
+    <section class="grid">
+      <article class="card" id="card-skills">
+        <div class="card-head">
+          <div><h2>Most requested skills</h2><p class="hint">Posts that mention each skill. Click a skill to filter the dashboard.</p></div>
+          <button class="view-toggle" type="button">Table</button>
+        </div>
+        <div class="chart-view" id="skills-chart"></div>
+        <div class="table-view" id="skills-table"></div>
+      </article>
+
+      <article class="card" id="card-cities">
+        <div class="card-head">
+          <div><h2>Where trainers are needed</h2><p class="hint">Posts that name each city. Click a city to filter the dashboard.</p></div>
+          <button class="view-toggle" type="button">Table</button>
+        </div>
+        <div class="chart-view" id="cities-chart"></div>
+        <div class="table-view" id="cities-table"></div>
+      </article>
+
+      <article class="card wide" id="card-heat">
+        <div class="card-head">
+          <div><h2>Skills by city</h2><p class="hint">Posts for the top skills in the top cities. Darker means more posts.</p></div>
+          <button class="view-toggle" type="button">Table</button>
+        </div>
+        <div class="chart-view heat-wrap" id="heat-chart"></div>
+        <div class="table-view" id="heat-table"></div>
+      </article>
+
+      <article class="card two-thirds" id="card-trend">
+        <div class="card-head">
+          <div><h2>Posts per day</h2><p class="hint" id="trend-hint">Last 30 days, by the day the post went up.</p></div>
+          <button class="view-toggle" type="button">Table</button>
+        </div>
+        <div class="chart-view" id="trend-chart"></div>
+        <div class="table-view" id="trend-table"></div>
+      </article>
+
+      <article class="card third" id="card-mode">
+        <div class="card-head">
+          <div><h2>Delivery mode</h2><p class="hint">How the training is delivered.</p></div>
+        </div>
+        <div id="mode-chart"></div>
+      </article>
+
+      <article class="card" id="card-groups">
+        <div class="card-head">
+          <div><h2>Skill areas</h2><p class="hint">Posts in each broad area. A post can be in more than one.</p></div>
+          <button class="view-toggle" type="button">Table</button>
+        </div>
+        <div class="chart-view" id="groups-chart"></div>
+        <div class="table-view" id="groups-table"></div>
+      </article>
+
+      <article class="card" id="card-rising">
+        <div class="card-head">
+          <div><h2>Rising skills</h2><p class="hint" id="rising-hint"></p></div>
+        </div>
+        <div id="rising"></div>
+      </article>
+
+      <article class="card wide" id="card-detail">
+        <div class="card-head">
+          <div><h2>All skills</h2><p class="hint">Every skill with its demand, where it is wanted, and how to reach the posters.</p></div>
+        </div>
+        <div class="scroll" id="detail"></div>
+      </article>
+    </section>
+
+    <p class="footnote">
+      Skills and cities are read from each post's training requirements and location, using a fixed list so the same skill is always counted under one name.
+      A post that asks for several skills counts once for each. Posts with no location are left out of the city charts.
+    </p>
+  </main>
+  <div class="tooltip" id="tooltip" role="tooltip"></div>
+
+  <script>
+    const MODES = ["Online", "Onsite", "Hybrid", "Not specified"];
+    const MODE_COLORS = { Online: "var(--series-1)", Onsite: "var(--series-2)", Hybrid: "var(--series-3)", "Not specified": "var(--neutral)" };
+    const MODE_TEXT = { Online: "#fff", Onsite: "#fff", Hybrid: "#fff", "Not specified": "#17243b" };
+    // Sequential blue ramp (light -> dark) for the heatmap.
+    const RAMP = ["#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"];
+    const HOUR = 3600000, DAY = 24 * HOUR;
+
+    const $ = id => document.getElementById(id);
+    const state = { period: 720, country: "", mode: "", group: "", skill: "", city: "" };
+    let leads = [];
+
+    const fmt = n => n.toLocaleString("en-IN");
+    const pct = (part, whole) => whole ? Math.round(part / whole * 100) + "%" : "—";
+    const el = (tag, props = {}, ...children) => {
+      const node = Object.assign(document.createElement(tag), props);
+      children.flat().forEach(child => child != null && node.append(child));
+      return node;
+    };
+
+    function normalize(raw) {
+      const list = value => Array.isArray(value) ? value.filter(Boolean) : [];
+      return {
+        postedAt: Date.parse(raw["Posted At"] || "") || 0,
+        skills: list(raw["Skills"]),
+        groups: [...new Set(Object.values(raw["Skill Areas"] || {}))],
+        cities: list(raw["Cities"]),
+        country: raw["Country"] || "",
+        mode: MODES.includes(raw["Mode"]) ? raw["Mode"] : "Not specified",
+        hasContact: Boolean((raw["Email"] || "").trim() || (raw["WhatsApp/Mobile no"] || "").trim()),
+        category: raw["Category"] || "Other",
+      };
+    }
+
+    // Every filter except the ones named in `skip`, so a chart can ignore its own dimension.
+    function matches(lead, skip = [], window = null) {
+      const now = Date.now();
+      const [from, to] = window || (state.period ? [now - state.period * HOUR, Infinity] : [-Infinity, Infinity]);
+      if (window || state.period) {
+        if (!lead.postedAt || lead.postedAt < from || lead.postedAt >= to) return false;
+      }
+      if (state.country && !skip.includes("country")) {
+        if (state.country === "__none" ? lead.country : lead.country !== state.country) return false;
+      }
+      if (state.mode && lead.mode !== state.mode) return false;
+      if (state.group && !lead.groups.includes(state.group)) return false;
+      if (state.skill && !skip.includes("skill") && !lead.skills.includes(state.skill)) return false;
+      if (state.city && !skip.includes("city") && !lead.cities.includes(state.city)) return false;
+      return true;
+    }
+
+    function countBy(rows, key) {
+      const counts = new Map();
+      rows.forEach(row => [].concat(key(row)).forEach(value => {
+        if (value) counts.set(value, (counts.get(value) || 0) + 1);
+      }));
+      return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    }
+
+    const periodName = () => ({ 24: "24 hours", 168: "7 days", 720: "30 days" })[state.period];
+
+    /* ---------- tooltip ---------- */
+    const tooltip = $("tooltip");
+    document.addEventListener("pointermove", event => {
+      const target = event.target.closest("[data-tip]");
+      if (!target) { tooltip.style.display = "none"; return; }
+      tooltip.innerHTML = target.dataset.tip;
+      tooltip.style.display = "block";
+      const x = Math.min(event.clientX + 14, innerWidth - tooltip.offsetWidth - 8);
+      const y = event.clientY + 16 + tooltip.offsetHeight > innerHeight ? event.clientY - tooltip.offsetHeight - 12 : event.clientY + 16;
+      tooltip.style.left = x + "px";
+      tooltip.style.top = y + "px";
+    });
+    const esc = text => String(text).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+    /* ---------- building blocks ---------- */
+    function table(headers, rows, numeric = []) {
+      if (!rows.length) return el("div", { className: "empty" }, "No posts match these filters.");
+      const thead = el("thead", {}, el("tr", {}, headers.map((h, i) => el("th", { className: numeric.includes(i) ? "num" : "", scope: "col" }, h))));
+      const tbody = el("tbody", {}, rows.map(r => el("tr", {}, r.map((v, i) => el("td", { className: numeric.includes(i) ? "num" : "" }, v)))));
+      return el("table", { className: "data-table" }, thead, tbody);
+    }
+
+    function barChart(container, entries, { total, selected, onPick, describe, limit = 15 }) {
+      container.replaceChildren();
+      if (!entries.length) { container.append(el("div", { className: "empty" }, "No posts match these filters.")); return; }
+      const top = entries.slice(0, limit);
+      const max = top[0][1];
+      const bars = el("div", { className: "bars" });
+      top.forEach(([name, count]) => {
+        const row = el("div", {
+          className: "bar-row" + (selected ? (selected === name ? " selected" : " dim") : ""),
+          tabIndex: 0, role: "button",
+          ariaLabel: `${name}: ${count} posts. ${selected === name ? "Selected; activate to clear." : "Activate to filter."}`,
+        });
+        row.dataset.tip = `<b>${esc(name)}</b>${fmt(count)} posts · ${pct(count, total)} of posts${describe ? "<br>" + describe(name) : ""}`;
+        const pick = () => onPick(selected === name ? "" : name);
+        row.addEventListener("click", pick);
+        row.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
+        row.append(
+          el("div", { className: "bar-label", title: name }, name),
+          el("div", { className: "bar-track" },
+            el("div", { className: "bar", style: `width: calc((100% - 44px) * ${count / max})` }),
+            el("span", { className: "bar-value" }, fmt(count)))
+        );
+        bars.append(row);
+      });
+      container.append(bars);
+      if (entries.length > limit) container.append(el("p", { className: "hint muted" }, `Top ${limit} of ${entries.length}. The table and "All skills" list the rest.`));
+    }
+
+    /* ---------- sections ---------- */
+    function renderTiles(rows) {
+      const tiles = $("tiles");
+      tiles.replaceChildren();
+      const tile = (label, value, note, hero) => tiles.append(el("div", { className: "tile" + (hero ? " hero" : "") },
+        el("div", { className: "label" }, label), el("div", { className: "value" }, value), note ? el("div", { className: "note" }, note) : null));
+
+      let deltaNote = state.period ? `in the last ${periodName()}` : "all time";
+      if (state.period) {
+        const now = Date.now(), span = state.period * HOUR;
+        const previous = leads.filter(l => matches(l, [], [now - 2 * span, now - span])).length;
+        const diff = rows.length - previous;
+        const delta = el("span", { className: "delta " + (diff > 0 ? "up" : diff < 0 ? "down" : "") },
+          (diff > 0 ? "▲ +" : diff < 0 ? "▼ " : "") + fmt(diff));
+        deltaNote = el("span", {}, delta, ` vs the ${periodName()} before (${fmt(previous)})`);
+      }
+      tile("Posts looking for trainers", fmt(rows.length), deltaNote, true);
+
+      const skills = countBy(rows, r => r.skills);
+      tile("Most requested skill", skills[0] ? skills[0][0] : "—", skills[0] ? `${fmt(skills[0][1])} posts · ${fmt(skills.length)} skills in demand` : "");
+      const cities = countBy(rows, r => r.cities);
+      tile("Top city", cities[0] ? cities[0][0] : "—", cities[0] ? `${fmt(cities[0][1])} posts · ${pct(rows.filter(r => r.cities.length).length, rows.length)} of posts name a city` : "");
+      const online = rows.filter(r => r.mode === "Online").length;
+      const known = rows.filter(r => r.mode !== "Not specified").length;
+      tile("Online training", pct(online, known), known ? `of the ${fmt(known)} posts that state a mode` : "No post states a mode");
+      tile("Reachable directly", pct(rows.filter(r => r.hasContact).length, rows.length), "of posts give an email or phone number");
+    }
+
+    function renderSkills() {
+      const rows = leads.filter(l => matches(l, ["skill"]));
+      const entries = countBy(rows, r => r.skills);
+      barChart($("skills-chart"), entries, {
+        total: rows.length, selected: state.skill,
+        onPick: skill => { state.skill = skill; render(); },
+        describe: name => esc(skillGroup(name)),
+      });
+      $("skills-table").replaceChildren(table(["Skill", "Area", "Posts", "Share of posts"],
+        entries.map(([n, c]) => [n, skillGroup(n), fmt(c), pct(c, rows.length)]), [2, 3]));
+    }
+
+    function renderCities() {
+      const rows = leads.filter(l => matches(l, ["city"]));
+      const entries = countBy(rows, r => r.cities);
+      const countryOf = {};
+      rows.forEach(r => r.cities.forEach(c => { countryOf[c] = countryOf[c] || r.country; }));
+      barChart($("cities-chart"), entries, {
+        total: rows.length, selected: state.city, limit: 12,
+        onPick: city => { state.city = city; render(); },
+        describe: name => esc(countryOf[name] || ""),
+      });
+      $("cities-table").replaceChildren(table(["City", "Country", "Posts", "Share of posts"],
+        entries.map(([n, c]) => [n, countryOf[n] || "", fmt(c), pct(c, rows.length)]), [2, 3]));
+    }
+
+    function renderHeatmap(rows) {
+      const skills = countBy(rows, r => r.skills).slice(0, 10).map(e => e[0]);
+      const cities = countBy(rows, r => r.cities).slice(0, 8).map(e => e[0]);
+      const container = $("heat-chart");
+      container.replaceChildren();
+      if (!skills.length || !cities.length) {
+        container.append(el("div", { className: "empty" }, "Not enough posts with both a skill and a city."));
+        $("heat-table").replaceChildren();
+        return;
+      }
+      const grid = skills.map(s => cities.map(c => rows.filter(r => r.skills.includes(s) && r.cities.includes(c)).length));
+      const max = Math.max(1, ...grid.flat());
+      const step = n => Math.min(RAMP.length - 1, Math.floor((n / max) * (RAMP.length - 1) + 0.0001));
+      const head = el("thead", {}, el("tr", {}, el("th", {}), cities.map(c => el("th", { scope: "col" }, c))));
+      const body = el("tbody", {}, skills.map((s, i) => el("tr", {}, el("th", { scope: "row" }, s), cities.map((c, j) => {
+        const n = grid[i][j];
+        if (!n) return el("td", { className: "zero", ariaLabel: `${s} in ${c}: no posts` }, "·");
+        const k = step(n);
+        const td = el("td", { style: `background:${RAMP[k]};color:${k >= 3 ? "#fff" : "#17243b"}` }, String(n));
+        td.dataset.tip = `<b>${esc(s)} · ${esc(c)}</b>${n} post${n === 1 ? "" : "s"}`;
+        return td;
+      }))));
+      container.append(el("table", { className: "heat" }, head, body));
+      container.append(el("div", { className: "heat-scale" }, "Fewer",
+        el("span", { className: "ramp" }, RAMP.map(color => el("i", { style: `background:${color}` }))), `More (up to ${max})`));
+      $("heat-table").replaceChildren(table(["Skill", ...cities], skills.map((s, i) => [s, ...grid[i].map(String)]), cities.map((_, i) => i + 1)));
+    }
+
+    function renderTrend() {
+      // Always the last 30 days, so the shape is visible whatever period is picked.
+      const days = 30, today = new Date(); today.setHours(0, 0, 0, 0);
+      const start = today.getTime() - (days - 1) * DAY;
+      const rows = leads.filter(l => matches(l, [], [start, Infinity]));
+      const buckets = Array.from({ length: days }, (_, i) => ({ date: new Date(start + i * DAY), count: 0 }));
+      rows.forEach(r => {
+        const d = new Date(r.postedAt); d.setHours(0, 0, 0, 0);
+        const i = Math.round((d.getTime() - start) / DAY);
+        if (buckets[i]) buckets[i].count++;
+      });
+      const max = Math.max(...buckets.map(b => b.count));
+      const container = $("trend-chart");
+      container.replaceChildren();
+      if (!max) { container.append(el("div", { className: "empty" }, "No posts in the last 30 days match these filters.")); return; }
+      const niceStep = [1, 2, 5, 10, 20, 25, 50, 100, 200].find(s => max / s <= 4) || Math.ceil(max / 4);
+      const top = Math.ceil(max / niceStep) * niceStep;
+      const cols = el("div", { className: "columns" });
+      for (let v = niceStep; v <= top; v += niceStep) {
+        cols.append(el("div", { className: "gridline", style: `bottom:${v / top * 100}%` }, el("span", {}, fmt(v))));
+      }
+      const label = d => d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+      buckets.forEach(b => {
+        const slot = el("div", { className: "col-slot", ariaLabel: `${label(b.date)}: ${b.count} posts` });
+        slot.dataset.tip = `<b>${b.date.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })}</b>${fmt(b.count)} posts`;
+        if (b.count) slot.append(el("div", { className: "col", style: `height:${b.count / top * 100}%` }));
+        cols.append(slot);
+      });
+      container.append(cols, el("div", { className: "col-axis" },
+        buckets.map((b, i) => el("span", {}, i % 7 === 0 || i === days - 1 ? label(b.date) : ""))));
+      $("trend-table").replaceChildren(table(["Day", "Posts"],
+        buckets.slice().reverse().map(b => [label(b.date), fmt(b.count)]), [1]));
+    }
+
+    function renderModes(rows) {
+      const container = $("mode-chart");
+      container.replaceChildren();
+      if (!rows.length) { container.append(el("div", { className: "empty" }, "No posts match these filters.")); return; }
+      const counts = MODES.map(m => [m, rows.filter(r => r.mode === m).length]);
+      const bar = el("div", { className: "segbar", role: "img",
+        ariaLabel: counts.map(([m, c]) => `${m} ${c} (${pct(c, rows.length)})`).join(", ") });
+      counts.forEach(([m, c]) => {
+        if (!c) return;
+        const share = c / rows.length;
+        const seg = el("div", { className: "seg", style: `flex:${c};background:${MODE_COLORS[m]};color:${MODE_TEXT[m]}` },
+          share >= 0.12 ? pct(c, rows.length) : "");
+        seg.dataset.tip = `<b>${m}</b>${fmt(c)} posts · ${pct(c, rows.length)}`;
+        bar.append(seg);
+      });
+      container.append(bar,
+        el("div", { className: "legend" }, counts.map(([m]) => el("span", {}, el("i", { style: `background:${MODE_COLORS[m]}` }), m))),
+        el("div", { className: "mode-list" }, counts.map(([m, c]) => el("div", {}, el("span", {}, m), el("strong", {}, `${fmt(c)} · ${pct(c, rows.length)}`)))));
+    }
+
+    function renderGroups(rows) {
+      const entries = countBy(rows, r => r.groups);
+      barChart($("groups-chart"), entries, {
+        total: rows.length, selected: state.group,
+        onPick: group => { state.group = group; $("group").value = group; render(); },
+      });
+      $("groups-table").replaceChildren(table(["Skill area", "Posts", "Share of posts"],
+        entries.map(([n, c]) => [n, fmt(c), pct(c, rows.length)]), [1, 2]));
+    }
+
+    function renderRising() {
+      const spanHours = state.period && state.period >= 168 ? state.period : 168;
+      const span = spanHours * HOUR, now = Date.now();
+      const label = { 168: "7 days", 720: "30 days" }[spanHours];
+      $("rising-hint").textContent = `Skills with the most extra posts in the last ${label} compared with the ${label} before.`;
+      const current = new Map(countBy(leads.filter(l => matches(l, ["skill"], [now - span, Infinity])), r => r.skills));
+      const previous = new Map(countBy(leads.filter(l => matches(l, ["skill"], [now - 2 * span, now - span])), r => r.skills));
+      const rows = [...current].map(([s, c]) => [s, c, previous.get(s) || 0])
+        .filter(([, c, p]) => c - p > 0 && c >= 2)
+        .sort((a, b) => (b[1] - b[2]) - (a[1] - a[2]) || b[1] - a[1]).slice(0, 10);
+      const container = $("rising");
+      container.replaceChildren();
+      if (!rows.length) { container.append(el("div", { className: "empty" }, "No skill has grown yet. This fills in as more days of posts are collected.")); return; }
+      // If far fewer posts were collected in the earlier window, the rise mostly
+      // reflects collection (e.g. the search was widened), not demand.
+      const postsNow = leads.filter(l => matches(l, ["skill"], [now - span, Infinity])).length;
+      const postsBefore = leads.filter(l => matches(l, ["skill"], [now - 2 * span, now - span])).length;
+      if (postsBefore < postsNow / 2) {
+        container.append(el("p", { className: "hint", role: "note" },
+          `⚠ Only ${fmt(postsBefore)} posts were collected in the earlier ${label}, against ${fmt(postsNow)} in the last ${label}, so these rises mostly reflect more collection, not more demand. They become meaningful once daily runs cover both windows.`));
+      }
+      container.append(table(["Skill", `Last ${label}`, "Before", "Change"], rows.map(([s, c, p]) => [
+        s, fmt(c), fmt(p), el("span", { className: "delta up" }, `▲ +${fmt(c - p)}`)
+      ]), [1, 2, 3]));
+    }
+
+    function renderDetail(rows) {
+      const entries = countBy(rows, r => r.skills);
+      const max = entries[0] ? entries[0][1] : 1;
+      $("detail").replaceChildren(table(
+        ["Skill", "Area", "Posts", "Top cities", "Online", "Onsite", "With email or phone", ""],
+        entries.map(([skill, count]) => {
+          const withSkill = rows.filter(r => r.skills.includes(skill));
+          const topCities = countBy(withSkill, r => r.cities).slice(0, 3).map(([c, n]) => `${c} (${n})`).join(", ");
+          const known = withSkill.filter(r => r.mode !== "Not specified").length;
+          return [
+            skill, skillGroup(skill),
+            el("span", {}, el("span", { className: "mini-bar", style: `width:${Math.max(2, count / max * 80)}px` }), fmt(count)),
+            topCities || el("span", { className: "muted" }, "—"),
+            known ? pct(withSkill.filter(r => r.mode === "Online").length, known) : "—",
+            known ? pct(withSkill.filter(r => r.mode === "Onsite").length, known) : "—",
+            pct(withSkill.filter(r => r.hasContact).length, count),
+            el("a", { href: "./?skill=" + encodeURIComponent(skill) + (state.city ? "&city=" + encodeURIComponent(state.city) : "") }, "See posts"),
+          ];
+        }), [2, 4, 5, 6]));
+    }
+
+    const SKILL_GROUP_OF = {};
+    const skillGroup = name => SKILL_GROUP_OF[name] || "";
+
+    function renderChips() {
+      const chips = $("chips");
+      chips.replaceChildren();
+      [["skill", "Skill"], ["city", "City"]].forEach(([key, label]) => {
+        if (!state[key]) return;
+        const chip = el("button", { className: "chip", type: "button", title: "Remove this filter" }, `${label}: ${state[key]}`, el("span", { ariaHidden: "true" }, "✕"));
+        chip.addEventListener("click", () => { state[key] = ""; render(); });
+        chips.append(chip);
+      });
+      $("reset").hidden = !(state.skill || state.city || state.country || state.mode || state.group || state.period !== 720);
+    }
+
+    function render() {
+      const rows = leads.filter(l => matches(l));
+      renderChips();
+      renderTiles(rows);
+      renderSkills();
+      renderCities();
+      renderHeatmap(rows);
+      renderTrend();
+      renderModes(rows);
+      renderGroups(rows);
+      renderRising();
+      renderDetail(rows);
+    }
+
+    function fillSelect(select, values) {
+      values.forEach(([value, label]) => select.append(el("option", { value }, label)));
+    }
+
+    async function load() {
+      try {
+        const response = await fetch("./linkedin_training_leads.json", { cache: "no-store" });
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        const raw = await response.json();
+        if (!Array.isArray(raw)) throw new Error("unexpected data");
+        leads = raw.map(normalize);
+        raw.forEach(r => Object.assign(SKILL_GROUP_OF, r["Skill Areas"] || {}));
+
+        const latest = Math.max(0, ...leads.map(l => l.postedAt));
+        $("updated").textContent = latest ? `${fmt(leads.length)} posts · newest ${new Date(latest).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}` : "";
+        fillSelect($("country"), [...countBy(leads, l => l.country).map(([c, n]) => [c, `${c} (${n})`]),
+          ["__none", `Not stated (${leads.filter(l => !l.country).length})`]]);
+        fillSelect($("group"), countBy(leads, l => l.groups).map(([g]) => [g, g]));
+        if (!leads.some(l => l.skills.length)) {
+          $("tiles").replaceChildren(el("div", { className: "tile" }, "The published leads don't have skill tags yet. They appear after the next scraper run."));
+        }
+        render();
+      } catch (error) {
+        $("tiles").replaceChildren(el("div", { className: "tile" }, "The leads could not be loaded (" + error.message + "). Please refresh the page."));
+      }
+    }
+
+    [["period", v => +v], ["country", v => v], ["mode", v => v], ["group", v => v]].forEach(([id, parse]) =>
+      $(id).addEventListener("change", e => { state[id] = parse(e.target.value); render(); }));
+    $("reset").addEventListener("click", () => {
+      Object.assign(state, { period: 720, country: "", mode: "", group: "", skill: "", city: "" });
+      ["country", "mode", "group"].forEach(id => { $(id).value = ""; });
+      $("period").value = "720";
+      render();
+    });
+    document.querySelectorAll(".view-toggle").forEach(button => button.addEventListener("click", () => {
+      const card = button.closest(".card");
+      card.classList.toggle("show-table");
+      button.textContent = card.classList.contains("show-table") ? "Chart" : "Table";
+    }));
+    load();
+  </script>
+</body>
+</html>
