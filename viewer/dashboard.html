@@ -126,6 +126,30 @@
     .mode-list { margin-top: 14px; display: grid; gap: 4px; font-size: 14px; }
     .mode-list div { display: flex; justify-content: space-between; border-bottom: 1px solid var(--line); padding: 4px 0; }
 
+    /* India map */
+    .map-layout { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(260px, 1fr); gap: 24px; align-items: start; }
+    .map-wrap { position: relative; max-width: 620px; width: 100%; margin: 0 auto; }
+    .map-wrap svg { display: block; width: 100%; height: auto; }
+    .map-state { stroke: none; cursor: pointer; outline: none; }
+    .map-state.empty { cursor: default; }
+    .map-state:hover:not(.empty), .map-state:focus-visible { filter: brightness(.93); }
+    .map-borders { fill: none; stroke: #fff; stroke-width: 2; stroke-linejoin: round; pointer-events: none; }
+    .map-selected { fill: none; stroke: var(--ink); stroke-width: 7; stroke-linejoin: round; pointer-events: none; }
+    .map-city { fill: var(--series-2); stroke: #fff; stroke-width: 3; pointer-events: none; }
+    .map-city.dim { opacity: .35; }
+    .map-city.selected { stroke: var(--ink); stroke-width: 4; }
+    .map-hit { fill: transparent; cursor: pointer; outline: none; }
+    .map-hit:focus-visible + .map-city, .map-hit:hover + .map-city { stroke: var(--ink); }
+    .map-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; margin-top: 10px; font-size: 12px; color: var(--muted); }
+    .map-legend .ramp { display: flex; gap: 2px; }
+    .map-legend .ramp i { width: 20px; height: 10px; border-radius: 2px; display: block; }
+    .map-legend .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--series-2); border: 2px solid #fff; box-shadow: 0 0 0 1px #d0d5dd; vertical-align: middle; margin-right: 4px; }
+    .map-side h3 { margin: 0 0 8px; font-size: 14px; }
+    .map-side .note { margin: 14px 0 0; color: var(--muted); font-size: 13px; }
+    .map-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink); cursor: pointer; }
+    .map-toggle input { accent-color: var(--blue, #155eef); }
+    @media (max-width: 900px) { .map-layout { grid-template-columns: 1fr; } }
+
     /* heatmap */
     .heat-wrap { overflow-x: auto; }
     .heat { border-collapse: separate; border-spacing: 2px; font-size: 13px; }
@@ -213,6 +237,28 @@
     <section class="tiles" id="tiles" aria-label="Key figures"></section>
 
     <section class="grid">
+      <article class="card wide" id="card-map">
+        <div class="card-head">
+          <div><h2>Training demand across India</h2><p class="hint">States are shaded by the number of posts that need training there; circles are cities. Hover for details, click a state or city to filter the dashboard.</p></div>
+          <div style="display:flex; gap:12px; align-items:center;">
+            <label class="map-toggle"><input type="checkbox" id="map-cities" checked> Cities</label>
+            <button class="view-toggle" type="button">Table</button>
+          </div>
+        </div>
+        <div class="chart-view map-layout">
+          <div>
+            <div class="map-wrap" id="map"></div>
+            <div class="map-legend" id="map-legend"></div>
+          </div>
+          <div class="map-side">
+            <h3>Top states</h3>
+            <div id="map-states"></div>
+            <p class="note" id="map-note"></p>
+          </div>
+        </div>
+        <div class="table-view" id="map-table"></div>
+      </article>
+
       <article class="card" id="card-skills">
         <div class="card-head">
           <div><h2>Most requested skills</h2><p class="hint">Posts that mention each skill. Click a skill to filter the dashboard.</p></div>
@@ -296,7 +342,8 @@
     const HOUR = 3600000, DAY = 24 * HOUR;
 
     const $ = id => document.getElementById(id);
-    const state = { period: 720, country: "", mode: "", group: "", skill: "", city: "" };
+    const state = { period: 720, country: "", mode: "", group: "", skill: "", city: "", region: "" };
+    let indiaMap = null;
     let leads = [];
 
     const fmt = n => n.toLocaleString("en-IN");
@@ -314,6 +361,7 @@
         skills: list(raw["Skills"]),
         groups: [...new Set(Object.values(raw["Skill Areas"] || {}))],
         cities: list(raw["Cities"]),
+        states: list(raw["States"]),
         country: raw["Country"] || "",
         mode: MODES.includes(raw["Mode"]) ? raw["Mode"] : "Not specified",
         hasContact: Boolean((raw["Email"] || "").trim() || (raw["WhatsApp/Mobile no"] || "").trim()),
@@ -335,6 +383,7 @@
       if (state.group && !lead.groups.includes(state.group)) return false;
       if (state.skill && !skip.includes("skill") && !lead.skills.includes(state.skill)) return false;
       if (state.city && !skip.includes("city") && !lead.cities.includes(state.city)) return false;
+      if (state.region && !skip.includes("region") && !lead.states.includes(state.region)) return false;
       return true;
     }
 
@@ -424,6 +473,106 @@
       const known = rows.filter(r => r.mode !== "Not specified").length;
       tile("Online training", pct(online, known), known ? `of the ${fmt(known)} posts that state a mode` : "No post states a mode");
       tile("Reachable directly", pct(rows.filter(r => r.hasContact).length, rows.length), "of posts give an email or phone number");
+    }
+
+    const SVG_NS = "http://www.w3.org/2000/svg";
+    const svgEl = (tag, attrs = {}) => {
+      const node = document.createElementNS(SVG_NS, tag);
+      Object.entries(attrs).forEach(([k, v]) => node.setAttribute(k, v));
+      return node;
+    };
+    const EMPTY_FILL = "#eef1f5";
+    const rampColor = (count, max) => count ? RAMP[Math.min(RAMP.length - 1, Math.ceil(count / max * RAMP.length) - 1)] : EMPTY_FILL;
+    const topSkills = (rows, n = 3) => countBy(rows, r => r.skills).slice(0, n).map(([s, c]) => `${esc(s)} (${c})`).join(", ");
+
+    function renderMap() {
+      const box = $("map");
+      if (!indiaMap) { box.replaceChildren(el("div", { className: "empty" }, "Loading the map…")); return; }
+      // The map ignores its own state/city filters, so the selection stays visible in context.
+      const rows = leads.filter(l => matches(l, ["city", "region"]) && l.states.length);
+      const byState = new Map(), byCity = new Map();
+      rows.forEach(r => {
+        r.states.forEach(s => { if (!byState.has(s)) byState.set(s, []); byState.get(s).push(r); });
+        r.cities.forEach(c => { if (indiaMap.cities[c]) { if (!byCity.has(c)) byCity.set(c, []); byCity.get(c).push(r); } });
+      });
+      const maxState = Math.max(1, ...[...byState.values()].map(v => v.length));
+      const maxCity = Math.max(1, ...[...byCity.values()].map(v => v.length));
+      const pick = (key, value) => { state[key] = state[key] === value ? "" : value; render(); };
+      const onKey = fn => e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fn(); } };
+
+      const svg = svgEl("svg", { viewBox: `0 0 ${indiaMap.width} ${indiaMap.height}`, role: "img",
+        "aria-label": "Map of India: posts needing trainers by state and city" });
+      Object.entries(indiaMap.states).forEach(([name, d]) => {
+        const list = byState.get(name) || [];
+        const path = svgEl("path", { d, fill: rampColor(list.length, maxState), class: "map-state" + (list.length ? "" : " empty") });
+        if (list.length) {
+          const cities = countBy(list, r => r.cities.filter(c => indiaMap.cities[c]?.state === name)).slice(0, 4)
+            .map(([c, n]) => `${esc(c)} ${n}`).join(", ");
+          path.dataset.tip = `<b>${esc(name)}</b>${fmt(list.length)} posts` +
+            (topSkills(list) ? `<br>Top skills: ${topSkills(list)}` : "") + (cities ? `<br>Cities: ${cities}` : "") +
+            `<br><span style="opacity:.75">${state.region === name ? "Click to clear" : "Click to filter"}</span>`;
+          path.setAttribute("tabindex", "0");
+          path.setAttribute("role", "button");
+          path.setAttribute("aria-label", `${name}: ${list.length} posts`);
+          path.addEventListener("click", () => pick("region", name));
+          path.addEventListener("keydown", onKey(() => pick("region", name)));
+        } else {
+          path.dataset.tip = `<b>${esc(name)}</b>No posts in this selection`;
+        }
+        svg.append(path);
+      });
+      svg.append(svgEl("path", { d: indiaMap.borders, class: "map-borders" }));
+      if (state.region && indiaMap.states[state.region]) {
+        // A thick outline with the state's own fill on top: only the outer edge shows,
+        // not the district edges inside the state's shape.
+        const d = indiaMap.states[state.region];
+        const fill = rampColor((byState.get(state.region) || []).length, maxState);
+        svg.append(svgEl("path", { d, class: "map-selected" }), svgEl("path", { d, fill, "pointer-events": "none" }));
+      }
+
+      if ($("map-cities").checked) {
+        [...byCity].sort((a, b) => b[1].length - a[1].length).forEach(([name, list]) => {
+          const [x, y] = indiaMap.cities[name].xy;
+          const r = 8 + 22 * Math.sqrt(list.length / maxCity);
+          const hit = svgEl("circle", { cx: x, cy: y, r: r + 10, class: "map-hit", tabindex: "0", role: "button",
+            "aria-label": `${name}: ${list.length} posts` });
+          hit.dataset.tip = `<b>${esc(name)}</b>${esc(indiaMap.cities[name].state)} · ${fmt(list.length)} posts` +
+            (topSkills(list) ? `<br>Top skills: ${topSkills(list)}` : "") +
+            `<br><span style="opacity:.75">${state.city === name ? "Click to clear" : "Click to filter"}</span>`;
+          hit.addEventListener("click", () => pick("city", name));
+          hit.addEventListener("keydown", onKey(() => pick("city", name)));
+          const dot = svgEl("circle", { cx: x, cy: y, r,
+            class: "map-city" + (state.city ? (state.city === name ? " selected" : " dim") : "") });
+          svg.append(hit, dot);
+        });
+      }
+      box.replaceChildren(svg);
+
+      // Legend, ranked list and table.
+      const steps = Math.min(RAMP.length, maxState);
+      $("map-legend").replaceChildren(
+        el("span", {}, "Posts per state: 1 "), el("span", { className: "ramp" },
+          RAMP.slice(RAMP.length - steps).map((c, i) => el("i", { style: `background:${rampColor(Math.ceil((i + 1) / steps * maxState), maxState)}` }))),
+        el("span", {}, ` ${fmt(maxState)}`),
+        $("map-cities").checked ? el("span", {}, el("span", { className: "dot" }), `City · bigger = more posts (up to ${fmt(maxCity)})`) : null);
+
+      const entries = [...byState].map(([n, list]) => [n, list.length]).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+      barChart($("map-states"), entries, {
+        total: rows.length, selected: state.region, limit: 10,
+        onPick: region => { state.region = region; render(); },
+        describe: name => { const t = topSkills(byState.get(name)); return t ? "Top skills: " + t : ""; },
+      });
+      const all = leads.filter(l => matches(l, ["city", "region"]));
+      const india = all.filter(l => l.country === "India");
+      const off = india.length - rows.length;
+      $("map-note").textContent = `${fmt(rows.length)} posts name a place in India` +
+        (off ? `; ${fmt(off)} more say only "India" or "Pan India".` : ".") +
+        (all.length > india.length ? ` ${fmt(all.length - india.length)} posts outside India or with no location are not on the map.` : "") +
+        " A post that names two states counts in both.";
+      $("map-table").replaceChildren(table(["State", "Posts", "Cities", "Top skills"],
+        entries.map(([n, c]) => [n, fmt(c),
+          countBy(byState.get(n), r => r.cities.filter(x => indiaMap.cities[x]?.state === n)).map(([x, k]) => `${x} (${k})`).join(", "),
+          countBy(byState.get(n), r => r.skills).slice(0, 3).map(([x, k]) => `${x} (${k})`).join(", ")]), [1]));
     }
 
     function renderSkills() {
@@ -597,19 +746,20 @@
     function renderChips() {
       const chips = $("chips");
       chips.replaceChildren();
-      [["skill", "Skill"], ["city", "City"]].forEach(([key, label]) => {
+      [["skill", "Skill"], ["region", "State"], ["city", "City"]].forEach(([key, label]) => {
         if (!state[key]) return;
         const chip = el("button", { className: "chip", type: "button", title: "Remove this filter" }, `${label}: ${state[key]}`, el("span", { ariaHidden: "true" }, "✕"));
         chip.addEventListener("click", () => { state[key] = ""; render(); });
         chips.append(chip);
       });
-      $("reset").hidden = !(state.skill || state.city || state.country || state.mode || state.group || state.period !== 720);
+      $("reset").hidden = !(state.skill || state.city || state.region || state.country || state.mode || state.group || state.period !== 720);
     }
 
     function render() {
       const rows = leads.filter(l => matches(l));
       renderChips();
       renderTiles(rows);
+      renderMap();
       renderSkills();
       renderCities();
       renderHeatmap(rows);
@@ -631,6 +781,9 @@
         const raw = await response.json();
         if (!Array.isArray(raw)) throw new Error("unexpected data");
         leads = raw.map(normalize);
+        fetch("./india_map.json").then(r => r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status)))
+          .then(data => { indiaMap = data; renderMap(); })
+          .catch(error => $("map").replaceChildren(el("div", { className: "empty" }, "The map could not be loaded (" + error.message + ").")));
         raw.forEach(r => Object.assign(SKILL_GROUP_OF, r["Skill Areas"] || {}));
 
         const latest = Math.max(0, ...leads.map(l => l.postedAt));
@@ -650,11 +803,12 @@
     [["period", v => +v], ["country", v => v], ["mode", v => v], ["group", v => v]].forEach(([id, parse]) =>
       $(id).addEventListener("change", e => { state[id] = parse(e.target.value); render(); }));
     $("reset").addEventListener("click", () => {
-      Object.assign(state, { period: 720, country: "", mode: "", group: "", skill: "", city: "" });
+      Object.assign(state, { period: 720, country: "", mode: "", group: "", skill: "", city: "", region: "" });
       ["country", "mode", "group"].forEach(id => { $(id).value = ""; });
       $("period").value = "720";
       render();
     });
+    $("map-cities").addEventListener("change", renderMap);
     document.querySelectorAll(".view-toggle").forEach(button => button.addEventListener("click", () => {
       const card = button.closest(".card");
       card.classList.toggle("show-table");
