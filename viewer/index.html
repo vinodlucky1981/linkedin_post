@@ -75,6 +75,36 @@
     input[type="search"]:focus, select:focus { border-color: var(--blue); box-shadow: 0 0 0 3px #155eef20; }
     .filter { flex: 0 1 230px; }
 
+    /* Category filter: a dropdown of checkboxes (pick several categories). */
+    .multi { position: relative; }
+    .multi-toggle {
+      width: 100%; min-height: 44px; padding: 9px 34px 9px 12px; text-align: left;
+      color: var(--ink); background: #fff; border: 1px solid #cbd5e1; border-radius: 9px; cursor: pointer;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; position: relative;
+    }
+    .multi-toggle::after {
+      content: ""; position: absolute; right: 14px; top: 50%; width: 7px; height: 7px; margin-top: -6px;
+      border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg);
+    }
+    .multi-toggle:focus-visible, .multi-toggle[aria-expanded="true"] {
+      outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px #155eef20;
+    }
+    .multi-menu {
+      position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; min-width: 100%; width: max-content;
+      padding: 6px; background: #fff; border: 1px solid #cbd5e1; border-radius: 9px;
+      box-shadow: 0 10px 28px #0f172a24;
+    }
+    .multi-menu label {
+      display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-radius: 6px; cursor: pointer;
+    }
+    .multi-menu label:hover { background: #f1f5f9; }
+    .multi-menu input { width: 16px; height: 16px; margin: 0; accent-color: var(--blue); }
+    .multi-clear {
+      width: 100%; margin-top: 4px; padding: 8px 10px; text-align: left; color: var(--blue);
+      background: none; border: 0; border-top: 1px solid #e2e8f0; cursor: pointer;
+    }
+    .multi-clear:hover { text-decoration: underline; }
+
     .summary {
       display: flex;
       flex-wrap: wrap;
@@ -206,17 +236,20 @@
           <option value="720">Last 30 days</option>
         </select>
       </label>
-      <label class="filter">
-        <select id="category-filter" aria-label="Filter by category">
-          <option value="">All categories</option>
-          <option>Generative AI &amp; LLMs</option>
-          <option>AI &amp; Machine Learning</option>
-          <option>Data Science &amp; Analytics</option>
-          <option>BI &amp; Data Visualization</option>
-          <option>Soft Skills</option>
-          <option>Other</option>
-        </select>
-      </label>
+      <div class="filter multi" id="category-filter">
+        <button type="button" class="multi-toggle" aria-haspopup="true" aria-expanded="false" aria-controls="category-menu">
+          <span id="category-label">All categories</span>
+        </button>
+        <div class="multi-menu" id="category-menu" role="group" aria-label="Filter by category" hidden>
+          <label><input type="checkbox" value="Generative AI &amp; LLMs"> Generative AI &amp; LLMs</label>
+          <label><input type="checkbox" value="AI &amp; Machine Learning"> AI &amp; Machine Learning</label>
+          <label><input type="checkbox" value="Data Science &amp; Analytics"> Data Science &amp; Analytics</label>
+          <label><input type="checkbox" value="BI &amp; Data Visualization"> BI &amp; Data Visualization</label>
+          <label><input type="checkbox" value="Soft Skills"> Soft Skills</label>
+          <label><input type="checkbox" value="Other"> Other</label>
+          <button type="button" class="multi-clear">Show all categories</button>
+        </div>
+      </div>
     </section>
 
     <section class="summary" aria-live="polite">
@@ -247,6 +280,38 @@
     };
     const searchInput = document.getElementById("search");
     const categoryFilter = document.getElementById("category-filter");
+    const categoryToggle = categoryFilter.querySelector(".multi-toggle");
+    const categoryMenu = document.getElementById("category-menu");
+    const categoryLabel = document.getElementById("category-label");
+    const categoryBoxes = [...categoryMenu.querySelectorAll("input[type=checkbox]")];
+    // ?category=Soft Skills,Other opens the table on those categories.
+    const startCategories = (new URLSearchParams(location.search).get("category") || "").split(",").map(c => c.trim());
+    categoryBoxes.forEach(box => { box.checked = startCategories.includes(box.value); });
+
+    function selectedCategories() {
+      return categoryBoxes.filter(box => box.checked).map(box => box.value);
+    }
+    function updateCategoryLabel() {
+      const chosen = selectedCategories();
+      categoryLabel.textContent = !chosen.length || chosen.length === categoryBoxes.length ? "All categories"
+        : chosen.length === 1 ? chosen[0] : chosen.length + " categories";
+      categoryToggle.title = chosen.length ? chosen.join(", ") : "";
+    }
+    function setCategoryMenu(open) {
+      categoryMenu.hidden = !open;
+      categoryToggle.setAttribute("aria-expanded", String(open));
+    }
+    categoryToggle.addEventListener("click", () => setCategoryMenu(categoryMenu.hidden));
+    categoryMenu.addEventListener("change", () => { updateCategoryLabel(); render(); });
+    categoryMenu.querySelector(".multi-clear").addEventListener("click", () => {
+      categoryBoxes.forEach(box => { box.checked = false; });
+      updateCategoryLabel(); render(); setCategoryMenu(false); categoryToggle.focus();
+    });
+    document.addEventListener("click", event => { if (!categoryFilter.contains(event.target)) setCategoryMenu(false); });
+    categoryFilter.addEventListener("keydown", event => {
+      if (event.key === "Escape" && !categoryMenu.hidden) { setCategoryMenu(false); categoryToggle.focus(); }
+    });
+    updateCategoryLabel();
     const postedFilter = document.getElementById("posted-filter");
     // ?posted=24 opens the table on the last 24 hours (also 168 and 720).
     if ([...postedFilter.options].some(o => o.value && o.value === new URLSearchParams(location.search).get("posted"))) {
@@ -401,13 +466,13 @@
 
     function render() {
       const term = searchInput.value.trim().toLocaleLowerCase();
-      const category = categoryFilter.value;
+      const categories = selectedCategories();
       // Counted back from the last scrape (not from now), so "Last 24 hours" means
       // everything posted in the 24 hours before that run, all day long.
       const anchor = scrapedAt || Date.now();
       const since = postedFilter.value ? anchor - Number(postedFilter.value) * 3600000 : 0;
       const filtered = leads.filter(lead =>
-        (!term || lead.searchText.includes(term)) && (!category || lead["Category"] === category)
+        (!term || lead.searchText.includes(term)) && (!categories.length || categories.includes(lead["Category"] || "Other"))
         && (!since || lead.postedAt >= since)
         && (!linkFilters.skill || lead.skills.includes(linkFilters.skill))
         && (!linkFilters.city || lead.cities.includes(linkFilters.city))
@@ -475,7 +540,6 @@
 
 
     searchInput.addEventListener("input", render);
-    categoryFilter.addEventListener("change", render);
     postedFilter.addEventListener("change", render);
     loadPublishedLeads();
   </script>
