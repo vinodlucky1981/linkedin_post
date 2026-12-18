@@ -204,6 +204,7 @@
           <option>AI &amp; Machine Learning</option>
           <option>Data Science &amp; Analytics</option>
           <option>BI &amp; Data Visualization</option>
+          <option value="@soft">Soft Skills</option>
           <option>Other</option>
         </select>
       </label>
@@ -237,6 +238,11 @@
     const searchInput = document.getElementById("search");
     const categoryFilter = document.getElementById("category-filter");
     const postedFilter = document.getElementById("posted-filter");
+    // "Soft Skills" is not one of the AI-assigned categories: it matches the posts' skill tags.
+    const SOFT_SKILLS = ["Soft Skills", "Communication / English"];
+    const inCategory = (lead, category) => category === "@soft"
+      ? lead.skills.some(skill => SOFT_SKILLS.includes(skill))
+      : lead["Category"] === category;
     // ?posted=24 opens the table on the last 24 hours (also 168 and 720).
     if ([...postedFilter.options].some(o => o.value && o.value === new URLSearchParams(location.search).get("posted"))) {
       postedFilter.value = new URLSearchParams(location.search).get("posted");
@@ -392,7 +398,7 @@
       const category = categoryFilter.value;
       const since = postedFilter.value ? Date.now() - Number(postedFilter.value) * 3600000 : 0;
       const filtered = leads.filter(lead =>
-        (!term || lead.searchText.includes(term)) && (!category || lead["Category"] === category)
+        (!term || lead.searchText.includes(term)) && (!category || inCategory(lead, category))
         && (!since || lead.postedAt >= since)
         && (!linkFilters.skill || lead.skills.includes(linkFilters.skill))
         && (!linkFilters.city || lead.cities.includes(linkFilters.city))
