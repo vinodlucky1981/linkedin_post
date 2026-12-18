@@ -183,6 +183,14 @@
         <input id="search" type="search" placeholder="Search requirements, company, location, email, phone…" autocomplete="off" aria-label="Search leads">
       </label>
       <label class="filter">
+        <select id="posted-filter" aria-label="Filter by when the post went up">
+          <option value="">Any time</option>
+          <option value="24">Last 24 hours</option>
+          <option value="168">Last 7 days</option>
+          <option value="720">Last 30 days</option>
+        </select>
+      </label>
+      <label class="filter">
         <select id="category-filter" aria-label="Filter by category">
           <option value="">All categories</option>
           <option>Generative AI &amp; LLMs</option>
@@ -221,6 +229,11 @@
     };
     const searchInput = document.getElementById("search");
     const categoryFilter = document.getElementById("category-filter");
+    const postedFilter = document.getElementById("posted-filter");
+    // ?posted=24 opens the table on the last 24 hours (also 168 and 720).
+    if ([...postedFilter.options].some(o => o.value && o.value === new URLSearchParams(location.search).get("posted"))) {
+      postedFilter.value = new URLSearchParams(location.search).get("posted");
+    }
     const results = document.getElementById("results");
     const counts = document.getElementById("counts");
     const message = document.getElementById("message");
@@ -370,8 +383,10 @@
     function render() {
       const term = searchInput.value.trim().toLocaleLowerCase();
       const category = categoryFilter.value;
+      const since = postedFilter.value ? Date.now() - Number(postedFilter.value) * 3600000 : 0;
       const filtered = leads.filter(lead =>
         (!term || lead.searchText.includes(term)) && (!category || lead["Category"] === category)
+        && (!since || lead.postedAt >= since)
         && (!linkFilters.skill || lead.skills.includes(linkFilters.skill))
         && (!linkFilters.city || lead.cities.includes(linkFilters.city))
       );
@@ -385,7 +400,7 @@
         empty.className = "empty";
         const strong = document.createElement("strong");
         strong.textContent = leads.length ? "No matching leads" : "No leads loaded";
-        empty.append(strong, leads.length ? "Try another search or category." : "The leads could not be loaded. Please refresh the page.");
+        empty.append(strong, leads.length ? "Try another search, category or time period." : "The leads could not be loaded. Please refresh the page.");
         results.appendChild(empty);
         return;
       }
@@ -432,6 +447,7 @@
 
     searchInput.addEventListener("input", render);
     categoryFilter.addEventListener("change", render);
+    postedFilter.addEventListener("change", render);
     loadPublishedLeads();
   </script>
 </body>
