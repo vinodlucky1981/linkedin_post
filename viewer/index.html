@@ -256,6 +256,7 @@
     const counts = document.getElementById("counts");
     const message = document.getElementById("message");
     let leads = [];
+    let scrapedAt = 0;  // when the last scrape read its posts (from last_scrape.json)
     // Filters passed from the dashboard's "See posts" links: ?skill=Python&city=Pune
     const params = new URLSearchParams(location.search);
     const linkFilters = { skill: params.get("skill") || "", city: params.get("city") || "" };
@@ -401,7 +402,10 @@
     function render() {
       const term = searchInput.value.trim().toLocaleLowerCase();
       const category = categoryFilter.value;
-      const since = postedFilter.value ? Date.now() - Number(postedFilter.value) * 3600000 : 0;
+      // Counted back from the last scrape (not from now), so "Last 24 hours" means
+      // everything posted in the 24 hours before that run, all day long.
+      const anchor = scrapedAt || Date.now();
+      const since = postedFilter.value ? anchor - Number(postedFilter.value) * 3600000 : 0;
       const filtered = leads.filter(lead =>
         (!term || lead.searchText.includes(term)) && (!category || lead["Category"] === category)
         && (!since || lead.postedAt >= since)
@@ -410,7 +414,10 @@
       );
       renderLinkFilters();
 
-      counts.textContent = leads.length ? `${filtered.length} of ${leads.length} leads · newest first` : "No data loaded";
+      const windowNote = since && scrapedAt
+        ? ` · posted in the ${postedFilter.selectedOptions[0].text.replace(/^Last /, "")} before the last scrape (${new Date(scrapedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })})`
+        : "";
+      counts.textContent = leads.length ? `${filtered.length} of ${leads.length} leads${windowNote} · newest first` : "No data loaded";
       results.replaceChildren();
 
       if (!filtered.length) {
@@ -452,6 +459,10 @@
     }
 
     async function loadPublishedLeads() {
+      try {
+        const info = await fetch("./last_scrape.json", { cache: "no-store" });
+        if (info.ok) scrapedAt = Date.parse((await info.json()).collected_at) || 0;
+      } catch (error) { /* fall back to counting back from now */ }
       try {
         const response = await fetch("./linkedin_training_leads.json", { cache: "no-store" });
         if (!response.ok) throw new Error("HTTP " + response.status);
