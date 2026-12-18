@@ -98,6 +98,13 @@
     }
     .message { color: #9a3412; }
 
+    /* On larger screens the page fits the window and the table scrolls inside it,
+       so the horizontal scrollbar is always in view (no scrolling to the end of the page). */
+    @media (min-width: 621px) {
+      .shell { height: 100vh; display: flex; flex-direction: column; padding-bottom: 16px; }
+      .results { flex: 1; min-height: 360px; display: flex; flex-direction: column; }
+      .results > .table-wrap { flex: 1; min-height: 0; overflow: auto; }
+    }
     .table-wrap {
       overflow-x: auto;
       background: var(--surface);
