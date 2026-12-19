@@ -52,9 +52,40 @@
       background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
       box-shadow: 0 4px 14px #17243b08;
     }
-    .filters label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); font-weight: 600; }
+    .filters label, .filters .field { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); font-weight: 600; }
+
+    /* Country / Delivery mode / Skill area: dropdowns of checkboxes (pick several). */
+    .multi { position: relative; font-size: 14px; font-weight: 400; }
+    .multi-toggle {
+      width: 100%; min-width: 170px; max-width: 240px; min-height: 40px; padding: 7px 32px 7px 10px; text-align: left;
+      color: var(--ink); background: #fff; border: 1px solid #cbd5e1; border-radius: 9px; cursor: pointer;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; position: relative; font: inherit;
+    }
+    .multi-toggle::after {
+      content: ""; position: absolute; right: 13px; top: 50%; width: 6px; height: 6px; margin-top: -5px;
+      border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg);
+    }
+    .multi-toggle:focus-visible, .multi-toggle[aria-expanded="true"] { outline: none; border-color: var(--link); box-shadow: 0 0 0 3px #155eef20; }
+    .multi-menu {
+      position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; min-width: 100%; width: max-content; max-width: 320px;
+      padding: 6px; background: #fff; border: 1px solid #cbd5e1; border-radius: 9px; box-shadow: 0 10px 28px #0f172a24;
+    }
+    .multi-options { max-height: 300px; overflow-y: auto; }
+    .multi-menu label {
+      display: flex; flex-direction: row; align-items: center; gap: 9px; padding: 7px 10px; border-radius: 6px;
+      cursor: pointer; color: var(--ink); font-size: 14px; font-weight: 400;
+    }
+    .multi-menu label:hover { background: #f1f5f9; }
+    .multi-menu input { width: 16px; height: 16px; margin: 0; accent-color: var(--link); flex: none; }
+    .multi-count { margin-left: auto; padding-left: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .multi-clear {
+      width: 100%; margin-top: 4px; padding: 8px 10px; text-align: left; color: var(--link); font: inherit;
+      background: none; border: 0; border-top: 1px solid var(--line); cursor: pointer;
+    }
+    .multi-clear:hover { text-decoration: underline; }
     .filters select {
       min-width: 170px; min-height: 40px; padding: 7px 10px; color: var(--ink); background: #fff;
+      font-size: 14px; font-weight: 400;
       border: 1px solid #cbd5e1; border-radius: 9px;
     }
     .filters select:focus { outline: none; border-color: var(--link); box-shadow: 0 0 0 3px #155eef20; }
@@ -188,7 +219,8 @@
     @media (max-width: 620px) {
       .shell { padding: 26px 8px 44px; }
       header { flex-direction: column; gap: 12px; }
-      .filters label, .filters select { width: 100%; }
+      .filters label, .filters select, .filters .field, .multi-toggle { width: 100%; max-width: none; }
+      .multi-menu { width: 100%; max-width: none; }
       .updated { margin-left: 0; }
     }
   </style>
@@ -217,18 +249,9 @@
           <option value="0">All time</option>
         </select>
       </label>
-      <label>Country
-        <select id="country"><option value="">All countries</option></select>
-      </label>
-      <label>Delivery mode
-        <select id="mode">
-          <option value="">All modes</option>
-          <option>Online</option><option>Onsite</option><option>Hybrid</option><option>Not specified</option>
-        </select>
-      </label>
-      <label>Skill area
-        <select id="group"><option value="">All skill areas</option></select>
-      </label>
+      <div class="field"><span id="country-label">Country</span><div id="country"></div></div>
+      <div class="field"><span id="mode-label">Delivery mode</span><div id="mode"></div></div>
+      <div class="field"><span id="group-label">Skill area</span><div id="group"></div></div>
       <div class="chips" id="chips"></div>
       <button class="reset" id="reset" type="button" hidden>Clear filters</button>
       <span class="updated" id="updated"></span>
@@ -342,7 +365,8 @@
     const HOUR = 3600000, DAY = 24 * HOUR;
 
     const $ = id => document.getElementById(id);
-    const state = { period: 720, country: "", mode: "", group: "", skill: "", city: "", region: "" };
+    // country / mode / group hold every ticked value (empty = all).
+    const state = { period: 720, country: [], mode: [], group: [], skill: "", city: "", region: "" };
     let indiaMap = null;
     let leads = [];
 
@@ -376,11 +400,9 @@
       if (window || state.period) {
         if (!lead.postedAt || lead.postedAt < from || lead.postedAt >= to) return false;
       }
-      if (state.country && !skip.includes("country")) {
-        if (state.country === "__none" ? lead.country : lead.country !== state.country) return false;
-      }
-      if (state.mode && lead.mode !== state.mode) return false;
-      if (state.group && !lead.groups.includes(state.group)) return false;
+      if (state.country.length && !skip.includes("country") && !state.country.includes(lead.country || "__none")) return false;
+      if (state.mode.length && !state.mode.includes(lead.mode)) return false;
+      if (state.group.length && !lead.groups.some(g => state.group.includes(g))) return false;
       if (state.skill && !skip.includes("skill") && !lead.skills.includes(state.skill)) return false;
       if (state.city && !skip.includes("city") && !lead.cities.includes(state.city)) return false;
       if (state.region && !skip.includes("region") && !lead.states.includes(state.region)) return false;
@@ -686,8 +708,8 @@
     function renderGroups(rows) {
       const entries = countBy(rows, r => r.groups);
       barChart($("groups-chart"), entries, {
-        total: rows.length, selected: state.group,
-        onPick: group => { state.group = group; $("group").value = group; render(); },
+        total: rows.length, selected: state.group.length === 1 ? state.group[0] : "",
+        onPick: group => { state.group = group ? [group] : []; filters.group.set(state.group); render(); },
       });
       $("groups-table").replaceChildren(table(["Skill area", "Posts", "Share of posts"],
         entries.map(([n, c]) => [n, fmt(c), pct(c, rows.length)]), [1, 2]));
@@ -752,7 +774,7 @@
         chip.addEventListener("click", () => { state[key] = ""; render(); });
         chips.append(chip);
       });
-      $("reset").hidden = !(state.skill || state.city || state.region || state.country || state.mode || state.group || state.period !== 720);
+      $("reset").hidden = !(state.skill || state.city || state.region || state.country.length || state.mode.length || state.group.length || state.period !== 720);
     }
 
     function render() {
@@ -770,9 +792,58 @@
       renderDetail(rows);
     }
 
-    function fillSelect(select, values) {
-      values.forEach(([value, label]) => select.append(el("option", { value }, label)));
+    // A dropdown of checkboxes. onChange gets the ticked values (empty = all).
+    function multiSelect(id, allText, noun, onChange) {
+      const root = $(id);
+      root.className = "multi";
+      const text = el("span", {}, allText);
+      const toggle = el("button", { type: "button", className: "multi-toggle" }, text);
+      toggle.setAttribute("aria-haspopup", "true");
+      toggle.setAttribute("aria-expanded", "false");
+      toggle.setAttribute("aria-labelledby", id + "-label " + id + "-text");
+      text.id = id + "-text";
+      const list = el("div", { className: "multi-options" });
+      const clear = el("button", { type: "button", className: "multi-clear" }, "Show all " + noun);
+      const menu = el("div", { className: "multi-menu", hidden: true }, list, clear);
+      menu.setAttribute("role", "group");
+      menu.setAttribute("aria-labelledby", id + "-label");
+      root.append(toggle, menu);
+      let boxes = [];
+
+      const open = show => { menu.hidden = !show; toggle.setAttribute("aria-expanded", String(show)); };
+      const update = () => {
+        const names = boxes.filter(b => b.checked).map(b => b.dataset.name);
+        text.textContent = !names.length || names.length === boxes.length ? allText
+          : names.length === 1 ? names[0] : `${names.length} ${noun}`;
+        toggle.title = names.join(", ");
+      };
+      const api = {
+        // options: [value, name, count]
+        setOptions(options) {
+          list.replaceChildren(...options.map(([value, name, count]) => {
+            const box = el("input", { type: "checkbox", value });
+            box.dataset.name = name;
+            return el("label", {}, box, el("span", {}, name), count == null ? null : el("span", { className: "multi-count" }, fmt(count)));
+          }));
+          boxes = [...list.querySelectorAll("input")];
+          update();
+        },
+        values: () => boxes.filter(b => b.checked).map(b => b.value),
+        set(values) { boxes.forEach(b => { b.checked = values.includes(b.value); }); update(); },
+      };
+      toggle.addEventListener("click", () => open(menu.hidden));
+      list.addEventListener("change", () => { update(); onChange(api.values()); });
+      clear.addEventListener("click", () => { api.set([]); onChange([]); open(false); toggle.focus(); });
+      document.addEventListener("click", event => { if (!root.contains(event.target)) open(false); });
+      root.addEventListener("keydown", event => { if (event.key === "Escape" && !menu.hidden) { open(false); toggle.focus(); } });
+      return api;
     }
+
+    const filters = {};
+    [["country", "All countries", "countries"], ["mode", "All modes", "modes"], ["group", "All skill areas", "skill areas"]]
+      .forEach(([key, allText, noun]) => {
+        filters[key] = multiSelect(key, allText, noun, values => { state[key] = values; render(); });
+      });
 
     async function load() {
       try {
@@ -788,9 +859,10 @@
 
         const latest = Math.max(0, ...leads.map(l => l.postedAt));
         $("updated").textContent = latest ? `${fmt(leads.length)} posts · newest ${new Date(latest).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}` : "";
-        fillSelect($("country"), [...countBy(leads, l => l.country).map(([c, n]) => [c, `${c} (${n})`]),
-          ["__none", `Not stated (${leads.filter(l => !l.country).length})`]]);
-        fillSelect($("group"), countBy(leads, l => l.groups).map(([g]) => [g, g]));
+        filters.country.setOptions([...countBy(leads, l => l.country).map(([c, n]) => [c, c, n]),
+          ["__none", "Not stated", leads.filter(l => !l.country).length]]);
+        filters.mode.setOptions(MODES.map(m => [m, m, leads.filter(l => l.mode === m).length]));
+        filters.group.setOptions(countBy(leads, l => l.groups).map(([g, n]) => [g, g, n]));
         if (!leads.some(l => l.skills.length)) {
           $("tiles").replaceChildren(el("div", { className: "tile" }, "The published leads don't have skill tags yet. They appear after the next scraper run."));
         }
@@ -800,11 +872,10 @@
       }
     }
 
-    [["period", v => +v], ["country", v => v], ["mode", v => v], ["group", v => v]].forEach(([id, parse]) =>
-      $(id).addEventListener("change", e => { state[id] = parse(e.target.value); render(); }));
+    $("period").addEventListener("change", e => { state.period = +e.target.value; render(); });
     $("reset").addEventListener("click", () => {
-      Object.assign(state, { period: 720, country: "", mode: "", group: "", skill: "", city: "", region: "" });
-      ["country", "mode", "group"].forEach(id => { $(id).value = ""; });
+      Object.assign(state, { period: 720, country: [], mode: [], group: [], skill: "", city: "", region: "" });
+      Object.values(filters).forEach(f => f.set([]));
       $("period").value = "720";
       render();
     });
