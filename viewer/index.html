@@ -51,7 +51,7 @@
       box-shadow: 0 4px 14px #17243b08;
     }
 
-    .search-wrap { position: relative; flex: 1 1 300px; }
+    .search-wrap { position: relative; flex: 1 1 240px; }
     .search-wrap span {
       position: absolute;
       top: 10px;
@@ -73,9 +73,12 @@
 
     input[type="search"] { padding-left: 39px; }
     input[type="search"]:focus, select:focus { border-color: var(--blue); box-shadow: 0 0 0 3px #155eef20; }
-    .filter { flex: 0 1 230px; }
+    .filter { flex: 0 1 180px; min-width: 0; }
 
-    /* Category filter: a dropdown of checkboxes (pick several categories). */
+    /* Category / Country / Delivery mode / Skill area: dropdowns of checkboxes (pick several). */
+    .multi-options { max-height: 320px; overflow-y: auto; }
+    .multi-count { margin-left: auto; padding-left: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .toolbar > .multi:last-child .multi-menu { left: auto; right: 0; }
     .multi { position: relative; }
     .multi-toggle {
       width: 100%; min-height: 44px; padding: 9px 34px 9px 12px; text-align: left;
@@ -236,20 +239,11 @@
           <option value="720">Last 30 days</option>
         </select>
       </label>
-      <div class="filter multi" id="category-filter">
-        <button type="button" class="multi-toggle" aria-haspopup="true" aria-expanded="false" aria-controls="category-menu">
-          <span id="category-label">All categories</span>
-        </button>
-        <div class="multi-menu" id="category-menu" role="group" aria-label="Filter by category" hidden>
-          <label><input type="checkbox" value="Generative AI &amp; LLMs"> Generative AI &amp; LLMs</label>
-          <label><input type="checkbox" value="AI &amp; Machine Learning"> AI &amp; Machine Learning</label>
-          <label><input type="checkbox" value="Data Science &amp; Analytics"> Data Science &amp; Analytics</label>
-          <label><input type="checkbox" value="BI &amp; Data Visualization"> BI &amp; Data Visualization</label>
-          <label><input type="checkbox" value="Soft Skills"> Soft Skills</label>
-          <label><input type="checkbox" value="Other"> Other</label>
-          <button type="button" class="multi-clear">Show all categories</button>
-        </div>
-      </div>
+      <!-- Dropdowns of checkboxes, built by multiSelect() below. -->
+      <div class="filter" id="category-filter"></div>
+      <div class="filter" id="country-filter"></div>
+      <div class="filter" id="mode-filter"></div>
+      <div class="filter" id="group-filter"></div>
     </section>
 
     <section class="summary" aria-live="polite">
@@ -279,39 +273,94 @@
       "Soft Skills": "cat-soft"
     };
     const searchInput = document.getElementById("search");
-    const categoryFilter = document.getElementById("category-filter");
-    const categoryToggle = categoryFilter.querySelector(".multi-toggle");
-    const categoryMenu = document.getElementById("category-menu");
-    const categoryLabel = document.getElementById("category-label");
-    const categoryBoxes = [...categoryMenu.querySelectorAll("input[type=checkbox]")];
-    // ?category=Soft Skills,Other opens the table on those categories.
-    const startCategories = (new URLSearchParams(location.search).get("category") || "").split(",").map(c => c.trim());
-    categoryBoxes.forEach(box => { box.checked = startCategories.includes(box.value); });
+    const MODES = ["Online", "Onsite", "Hybrid", "Not specified"];
+    const CATEGORIES = ["Generative AI & LLMs", "AI & Machine Learning", "Data Science & Analytics",
+      "BI & Data Visualization", "Soft Skills", "Other"];
 
-    function selectedCategories() {
-      return categoryBoxes.filter(box => box.checked).map(box => box.value);
+    // A dropdown of checkboxes; values() gives the ticked values (empty = all).
+    function multiSelect(id, allText, noun) {
+      const root = document.getElementById(id);
+      root.classList.add("multi");
+      const text = document.createElement("span");
+      const toggle = document.createElement("button");
+      toggle.type = "button";
+      toggle.className = "multi-toggle";
+      toggle.setAttribute("aria-haspopup", "true");
+      toggle.setAttribute("aria-expanded", "false");
+      toggle.setAttribute("aria-label", "Filter by " + noun.replace(/ies$/, "y").replace(/s$/, ""));
+      toggle.append(text);
+      const menu = document.createElement("div");
+      menu.className = "multi-menu";
+      menu.hidden = true;
+      menu.setAttribute("role", "group");
+      menu.setAttribute("aria-label", toggle.getAttribute("aria-label"));
+      const list = document.createElement("div");
+      list.className = "multi-options";
+      const clear = document.createElement("button");
+      clear.type = "button";
+      clear.className = "multi-clear";
+      clear.textContent = "Show all " + noun;
+      menu.append(list, clear);
+      root.append(toggle, menu);
+      let boxes = [];
+      let pending = [];  // ticked before the options exist (from the URL)
+
+      const open = show => { menu.hidden = !show; toggle.setAttribute("aria-expanded", String(show)); };
+      const update = () => {
+        const names = boxes.filter(b => b.checked).map(b => b.value);
+        text.textContent = !names.length || names.length === boxes.length ? allText
+          : names.length === 1 ? names[0] : `${names.length} ${noun}`;
+        toggle.title = names.join(", ");
+      };
+      const api = {
+        setOptions(options) {  // [[value, count], ...]
+          const ticked = boxes.length ? api.values() : pending;
+          list.replaceChildren(...options.map(([value, count]) => {
+            const label = document.createElement("label");
+            const box = document.createElement("input");
+            box.type = "checkbox";
+            box.value = value;
+            box.checked = ticked.includes(value);
+            const name = document.createElement("span");
+            name.textContent = value;
+            label.append(box, name);
+            if (count != null) {
+              const n = document.createElement("span");
+              n.className = "multi-count";
+              n.textContent = count.toLocaleString("en-IN");
+              label.append(n);
+            }
+            return label;
+          }));
+          boxes = [...list.querySelectorAll("input")];
+          update();
+        },
+        values: () => boxes.length ? boxes.filter(b => b.checked).map(b => b.value) : pending,
+        set(values) { pending = values; boxes.forEach(b => { b.checked = values.includes(b.value); }); update(); },
+      };
+      toggle.addEventListener("click", () => open(menu.hidden));
+      list.addEventListener("change", () => { update(); render(); });
+      clear.addEventListener("click", () => { api.set([]); render(); open(false); toggle.focus(); });
+      document.addEventListener("click", event => { if (!root.contains(event.target)) open(false); });
+      root.addEventListener("keydown", event => { if (event.key === "Escape" && !menu.hidden) { open(false); toggle.focus(); } });
+      update();
+      return api;
     }
-    function updateCategoryLabel() {
-      const chosen = selectedCategories();
-      categoryLabel.textContent = !chosen.length || chosen.length === categoryBoxes.length ? "All categories"
-        : chosen.length === 1 ? chosen[0] : chosen.length + " categories";
-      categoryToggle.title = chosen.length ? chosen.join(", ") : "";
-    }
-    function setCategoryMenu(open) {
-      categoryMenu.hidden = !open;
-      categoryToggle.setAttribute("aria-expanded", String(open));
-    }
-    categoryToggle.addEventListener("click", () => setCategoryMenu(categoryMenu.hidden));
-    categoryMenu.addEventListener("change", () => { updateCategoryLabel(); render(); });
-    categoryMenu.querySelector(".multi-clear").addEventListener("click", () => {
-      categoryBoxes.forEach(box => { box.checked = false; });
-      updateCategoryLabel(); render(); setCategoryMenu(false); categoryToggle.focus();
-    });
-    document.addEventListener("click", event => { if (!categoryFilter.contains(event.target)) setCategoryMenu(false); });
-    categoryFilter.addEventListener("keydown", event => {
-      if (event.key === "Escape" && !categoryMenu.hidden) { setCategoryMenu(false); categoryToggle.focus(); }
-    });
-    updateCategoryLabel();
+
+    // ?category=Soft Skills,Other&country=India&mode=Online&area=Programming opens the table filtered.
+    const urlList = key => (new URLSearchParams(location.search).get(key) || "").split(",").map(v => v.trim()).filter(Boolean);
+    const filters = {
+      category: multiSelect("category-filter", "All categories", "categories"),
+      country: multiSelect("country-filter", "All countries", "countries"),
+      mode: multiSelect("mode-filter", "All modes", "modes"),
+      group: multiSelect("group-filter", "All skill areas", "skill areas"),
+    };
+    filters.category.set(urlList("category"));
+    filters.country.set(urlList("country"));
+    filters.mode.set(urlList("mode"));
+    filters.group.set(urlList("area"));
+    filters.category.setOptions(CATEGORIES.map(c => [c]));
+    filters.mode.setOptions(MODES.map(m => [m]));
     const postedFilter = document.getElementById("posted-filter");
     // ?posted=24 opens the table on the last 24 hours (also 168 and 720).
     if ([...postedFilter.options].some(o => o.value && o.value === new URLSearchParams(location.search).get("posted"))) {
@@ -352,6 +401,10 @@
       lead.postedAt = Date.parse(item["Posted At"] || "") || 0;
       lead.skills = Array.isArray(item["Skills"]) ? item["Skills"] : [];
       lead.cities = Array.isArray(item["Cities"]) ? item["Cities"] : [];
+      lead.country = item["Country"] || "Not stated";
+      lead.mode = MODES.includes(item["Mode"]) ? item["Mode"] : "Not specified";
+      lead.groups = [...new Set(Object.values(item["Skill Areas"] || {}))];
+      lead.category = lead["Category"] || "Other";
       lead.searchText = COLUMNS.map(column => lead[column]).join(" ").toLocaleLowerCase();
       return lead;
     }
@@ -466,13 +519,19 @@
 
     function render() {
       const term = searchInput.value.trim().toLocaleLowerCase();
-      const categories = selectedCategories();
+      const categories = filters.category.values();
+      const countries = filters.country.values();
+      const modes = filters.mode.values();
+      const groups = filters.group.values();
       // Counted back from the last scrape (not from now), so "Last 24 hours" means
       // everything posted in the 24 hours before that run, all day long.
       const anchor = scrapedAt || Date.now();
       const since = postedFilter.value ? anchor - Number(postedFilter.value) * 3600000 : 0;
       const filtered = leads.filter(lead =>
-        (!term || lead.searchText.includes(term)) && (!categories.length || categories.includes(lead["Category"] || "Other"))
+        (!term || lead.searchText.includes(term)) && (!categories.length || categories.includes(lead.category))
+        && (!countries.length || countries.includes(lead.country))
+        && (!modes.length || modes.includes(lead.mode))
+        && (!groups.length || lead.groups.some(g => groups.includes(g)))
         && (!since || lead.postedAt >= since)
         && (!linkFilters.skill || lead.skills.includes(linkFilters.skill))
         && (!linkFilters.city || lead.cities.includes(linkFilters.city))
@@ -490,7 +549,7 @@
         empty.className = "empty";
         const strong = document.createElement("strong");
         strong.textContent = leads.length ? "No matching leads" : "No leads loaded";
-        empty.append(strong, leads.length ? "Try another search, category or time period." : "The leads could not be loaded. Please refresh the page.");
+        empty.append(strong, leads.length ? "Try another search, time period or filter." : "The leads could not be loaded. Please refresh the page.");
         results.appendChild(empty);
         return;
       }
@@ -519,6 +578,18 @@
       }
       // Newest posts first; leads without a known posting time go last.
       leads = rows.map(normalizeLead).sort((a, b) => (b.postedAt || -Infinity) - (a.postedAt || -Infinity) || 0);
+      // Options with how many leads have each, most common first ("Not stated" last).
+      const tally = pick => {
+        const counts = new Map();
+        leads.forEach(lead => [pick(lead)].flat().forEach(v => counts.set(v, (counts.get(v) || 0) + 1)));
+        return counts;
+      };
+      const byCount = (counts, last) => [...counts].sort((a, b) => (a[0] === last) - (b[0] === last) || b[1] - a[1]);
+      const categoryCounts = tally(l => l.category), modeCounts = tally(l => l.mode);
+      filters.category.setOptions(CATEGORIES.map(c => [c, categoryCounts.get(c) || 0]));
+      filters.mode.setOptions(MODES.map(m => [m, modeCounts.get(m) || 0]));
+      filters.country.setOptions(byCount(tally(l => l.country), "Not stated"));
+      filters.group.setOptions(byCount(tally(l => l.groups), ""));
       message.textContent = "";
       render();
     }
