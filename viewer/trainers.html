@@ -53,6 +53,14 @@
     .loc-cell { min-width: 170px; }
     .skills-cell { min-width: 200px; }
     .date-cell { color: var(--muted); white-space: nowrap; }
+    .contact-cell { min-width: 190px; }
+    .contact-cell a { display: block; white-space: nowrap; }
+    .source-cell { min-width: 220px; max-width: 360px; font-size: 13px; }
+    .source-cell q { display: block; margin-top: 4px; color: #475569; font-style: italic; overflow-wrap: anywhere; }
+    .src { display: inline-block; margin: 0 4px 4px 0; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+    .src-search { background: #eef2f7; color: #334155; }
+    .src-headline { background: #e0ecff; color: #1849a9; }
+    .src-comment { background: #dcfae6; color: #067647; }
     .tag { display: inline-block; margin: 0 4px 4px 0; padding: 1px 8px; border-radius: 999px; background: #eef2f7; color: #334155; font-size: 12px; font-weight: 600; white-space: nowrap; }
     .muted { color: #94a3b8; }
     .more { display: block; margin: 16px auto 0; padding: 10px 18px; border: 1px solid #cbd5e1; border-radius: 9px; background: var(--surface); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
@@ -82,7 +90,7 @@
     <header>
       <div>
         <h1>Trainers</h1>
-        <p class="subtitle">Trainers found through LinkedIn people search, with their headline and location.</p>
+        <p class="subtitle">Trainers found through LinkedIn people search, and people who engaged with training posts: trainer headlines and interested comments, with any email or mobile they shared.</p>
       </div>
       <nav class="nav" aria-label="Pages">
         <a href="./">Leads table</a>
@@ -109,6 +117,13 @@
       </label>
       <label class="filter"><select id="city" aria-label="Filter by city"><option value="">All cities</option></select></label>
       <label class="filter"><select id="skill" aria-label="Filter by skill"><option value="">All skills</option></select></label>
+      <label class="filter"><select id="source" aria-label="Filter by how the trainer was found">
+        <option value="">All sources</option>
+        <option value="contact">Has email or mobile</option>
+        <option value="Interested comment">Commented: interested</option>
+        <option value="Trainer headline">Engaged with a post</option>
+        <option value="People search">People search</option>
+      </select></label>
       <label class="check"><input id="trainers-only" type="checkbox"> Only headlines that mention training</label>
       <button class="signout" id="signout" type="button">Sign out</button>
     </section>
@@ -151,9 +166,11 @@
     function render() {
       const term = $("search").value.trim().toLocaleLowerCase();
       const city = $("city").value, skill = $("skill").value, onlyTrainers = $("trainers-only").checked;
+      const source = $("source").value;
       const filtered = trainers.filter(t =>
         (!term || t.searchText.includes(term)) && (!city || t.City === city)
-        && (!skill || t.Skills.includes(skill)) && (!onlyTrainers || t.isTrainer));
+        && (!skill || t.Skills.includes(skill)) && (!onlyTrainers || t.isTrainer)
+        && (!source || (source === "contact" ? t.hasContact : t.sources.includes(source))));
       $("counts").innerHTML = "";
       $("counts").append(Object.assign(document.createElement("strong"), { textContent: filtered.length.toLocaleString("en-IN") }),
         ` of ${trainers.length.toLocaleString("en-IN")} trainers`);
@@ -167,7 +184,7 @@
       const wrap = Object.assign(document.createElement("div"), { className: "table-wrap" });
       const table = document.createElement("table");
       const head = table.createTHead().insertRow();
-      ["Name", "Designation", "Location", "Skills", "First seen"].forEach(label => {
+      ["Name", "Designation", "Location", "Contact", "Found via", "Skills", "First seen"].forEach(label => {
         const th = document.createElement("th"); th.scope = "col"; th.textContent = label; head.append(th);
       });
       const body = table.createTBody();
@@ -180,6 +197,17 @@
         cell(row, "name-cell", name);
         cell(row, "desig-cell", t.Designation);
         cell(row, "loc-cell", t.Location);
+        const contact = document.createDocumentFragment();
+        splitList(t.Email).forEach(e => contact.append(Object.assign(document.createElement("a"), { href: "mailto:" + e, textContent: e })));
+        splitList(t.Mobile).forEach(m => contact.append(Object.assign(document.createElement("a"), { href: "tel:+91" + m, textContent: m })));
+        cell(row, "contact-cell", t.hasContact ? contact : "");
+        const via = document.createDocumentFragment();
+        t.sources.forEach(s => via.append(Object.assign(document.createElement("span"), { className: "src " + SOURCE_CLASS[s], textContent: SOURCE_LABEL[s] || s })));
+        if (t.Comment) via.append(Object.assign(document.createElement("q"), { textContent: t.Comment.length > 180 ? t.Comment.slice(0, 180) + "…" : t.Comment }));
+        if (/^https:\/\/(www\.)?linkedin\.com\//i.test(t["Post URL"] || "")) {
+          via.append(Object.assign(document.createElement("a"), { href: t["Post URL"], target: "_blank", rel: "noopener noreferrer", textContent: "View post" }));
+        }
+        cell(row, "source-cell", via);
         const tags = document.createDocumentFragment();
         t.Skills.forEach(s => tags.append(Object.assign(document.createElement("span"), { className: "tag", textContent: s })));
         cell(row, "skills-cell", t.Skills.length ? tags : "");
@@ -239,24 +267,34 @@
       }
     }
 
+    const splitList = value => (value || "").split(",").map(v => v.trim()).filter(Boolean);
+    const SOURCE_LABEL = { "People search": "People search", "Trainer headline": "Engaged with a post", "Interested comment": "Commented: interested" };
+    const SOURCE_CLASS = { "People search": "src-search", "Trainer headline": "src-headline", "Interested comment": "src-comment" };
+
     function show(rows) {
       trainers = rows.map(r => ({
         ...r,
         Skills: Array.isArray(r.Skills) ? r.Skills : [],
+        sources: (r.Source || "People search").split(" + "),
+        hasContact: Boolean(r.Email || r.Mobile),
         isTrainer: TRAINER_WORDS.test(r.Designation || ""),
-        searchText: [r.Name, r.Designation, r.Location].join(" ").toLocaleLowerCase(),
-      })).sort((a, b) => Number(b.isTrainer) - Number(a.isTrainer) || a.Name.localeCompare(b.Name));
+        searchText: [r.Name, r.Designation, r.Location, r.Email, r.Mobile, r.Comment].join(" ").toLocaleLowerCase(),
+      // Most actionable first: with contact details, then interested commenters, then trainer headlines.
+      })).sort((a, b) => Number(b.hasContact) - Number(a.hasContact)
+        || Number(b.sources.includes("Interested comment")) - Number(a.sources.includes("Interested comment"))
+        || Number(b.isTrainer) - Number(a.isTrainer) || a.Name.localeCompare(b.Name));
       fillSelect($("city"), tally(trainers.map(t => t.City)));
       fillSelect($("skill"), tally(trainers.flatMap(t => t.Skills)));
       if (params.get("city")) $("city").value = params.get("city");
       if (params.get("skill")) $("skill").value = params.get("skill");
+      if (params.get("source")) $("source").value = params.get("source");
       render();
     }
 
     $("login").addEventListener("submit", event => { event.preventDefault(); signIn($("password").value); });
     $("signout").addEventListener("click", () => { sessionStorage.removeItem(SESSION_KEY); location.reload(); });
 
-    ["search", "city", "skill", "trainers-only"].forEach(id =>
+    ["search", "city", "skill", "source", "trainers-only"].forEach(id =>
       $(id).addEventListener(id === "search" ? "input" : "change", () => { shown = PAGE_SIZE; render(); }));
     if (sessionStorage.getItem(SESSION_KEY)) signIn(sessionStorage.getItem(SESSION_KEY));
   </script>
