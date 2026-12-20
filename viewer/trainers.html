@@ -53,6 +53,16 @@
     .loc-cell { min-width: 170px; }
     .skills-cell { min-width: 200px; }
     .date-cell { color: var(--muted); white-space: nowrap; }
+    .quick { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 14px;
+      border: 1px solid #cbd5e1; border-radius: 999px; background: #fff; color: var(--ink);
+      font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; user-select: none;
+    }
+    .pill input { width: 16px; height: 16px; margin: 0; accent-color: var(--blue); }
+    .pill span { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+    .pill:has(input:checked) { border-color: var(--blue); background: #eef4ff; color: #1849a9; }
+    .pill:has(input:focus-visible) { box-shadow: 0 0 0 3px #155eef30; }
     .contact-cell { min-width: 190px; }
     .contact-cell a { display: block; white-space: nowrap; }
     .source-cell { min-width: 220px; max-width: 360px; font-size: 13px; }
@@ -119,11 +129,14 @@
       <label class="filter"><select id="skill" aria-label="Filter by skill"><option value="">All skills</option></select></label>
       <label class="filter"><select id="source" aria-label="Filter by how the trainer was found">
         <option value="">All sources</option>
-        <option value="contact">Has email or mobile</option>
-        <option value="Interested comment">Commented: interested</option>
-        <option value="Trainer headline">Engaged with a post</option>
+        <option value="engagement">Post likes &amp; comments</option>
         <option value="People search">People search</option>
       </select></label>
+      <div class="quick" role="group" aria-label="Show only trainers who">
+        <label class="pill"><input id="has-mobile" type="checkbox"> Has mobile <span id="n-mobile"></span></label>
+        <label class="pill"><input id="has-email" type="checkbox"> Has email <span id="n-email"></span></label>
+        <label class="pill"><input id="interested" type="checkbox"> Interested <span id="n-interested"></span></label>
+      </div>
       <label class="check"><input id="trainers-only" type="checkbox"> Only headlines that mention training</label>
       <button class="signout" id="signout" type="button">Sign out</button>
     </section>
@@ -167,10 +180,12 @@
       const term = $("search").value.trim().toLocaleLowerCase();
       const city = $("city").value, skill = $("skill").value, onlyTrainers = $("trainers-only").checked;
       const source = $("source").value;
+      const wantMobile = $("has-mobile").checked, wantEmail = $("has-email").checked, wantInterest = $("interested").checked;
       const filtered = trainers.filter(t =>
         (!term || t.searchText.includes(term)) && (!city || t.City === city)
         && (!skill || t.Skills.includes(skill)) && (!onlyTrainers || t.isTrainer)
-        && (!source || (source === "contact" ? t.hasContact : t.sources.includes(source))));
+        && (!source || (source === "engagement" ? !t.sources.includes("People search") || t.sources.length > 1 : t.sources.includes(source)))
+        && (!wantMobile || t.hasMobile) && (!wantEmail || t.hasEmail) && (!wantInterest || t.interested));
       $("counts").innerHTML = "";
       $("counts").append(Object.assign(document.createElement("strong"), { textContent: filtered.length.toLocaleString("en-IN") }),
         ` of ${trainers.length.toLocaleString("en-IN")} trainers`);
@@ -277,6 +292,9 @@
         Skills: Array.isArray(r.Skills) ? r.Skills : [],
         sources: (r.Source || "People search").split(" + "),
         hasContact: Boolean(r.Email || r.Mobile),
+        hasMobile: Boolean(r.Mobile),
+        hasEmail: Boolean(r.Email),
+        interested: (r.Source || "").includes("Interested comment"),
         isTrainer: TRAINER_WORDS.test(r.Designation || ""),
         searchText: [r.Name, r.Designation, r.Location, r.Email, r.Mobile, r.Comment].join(" ").toLocaleLowerCase(),
       // Most actionable first: with contact details, then interested commenters, then trainer headlines.
@@ -288,13 +306,22 @@
       if (params.get("city")) $("city").value = params.get("city");
       if (params.get("skill")) $("skill").value = params.get("skill");
       if (params.get("source")) $("source").value = params.get("source");
+      const count = n => `(${n.toLocaleString("en-IN")})`;
+      $("n-mobile").textContent = count(trainers.filter(t => t.hasMobile).length);
+      $("n-email").textContent = count(trainers.filter(t => t.hasEmail).length);
+      $("n-interested").textContent = count(trainers.filter(t => t.interested).length);
+      // ?only=mobile,email,interested opens the page with those ticked.
+      (params.get("only") || "").split(",").forEach(k => {
+        const box = { mobile: "has-mobile", email: "has-email", interested: "interested" }[k.trim()];
+        if (box) $(box).checked = true;
+      });
       render();
     }
 
     $("login").addEventListener("submit", event => { event.preventDefault(); signIn($("password").value); });
     $("signout").addEventListener("click", () => { sessionStorage.removeItem(SESSION_KEY); location.reload(); });
 
-    ["search", "city", "skill", "source", "trainers-only"].forEach(id =>
+    ["search", "city", "skill", "source", "trainers-only", "has-mobile", "has-email", "interested"].forEach(id =>
       $(id).addEventListener(id === "search" ? "input" : "change", () => { shown = PAGE_SIZE; render(); }));
     if (sessionStorage.getItem(SESSION_KEY)) signIn(sessionStorage.getItem(SESSION_KEY));
   </script>
