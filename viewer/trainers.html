@@ -132,6 +132,17 @@
         <option value="engagement">Post likes &amp; comments</option>
         <option value="People search">People search</option>
       </select></label>
+      <label class="filter"><select id="added" aria-label="Filter by when the trainer was added">
+        <option value="">Added any time</option>
+        <option value="1">Added today</option>
+        <option value="3">Added in last 3 days</option>
+        <option value="7">Added in last 7 days</option>
+        <option value="30">Added in last 30 days</option>
+      </select></label>
+      <label class="filter"><select id="sort" aria-label="Sort trainers">
+        <option value="new">Newest first</option>
+        <option value="useful">Contact &amp; interest first</option>
+      </select></label>
       <div class="quick" role="group" aria-label="Show only trainers who">
         <label class="pill"><input id="has-mobile" type="checkbox"> Has mobile <span id="n-mobile"></span></label>
         <label class="pill"><input id="has-email" type="checkbox"> Has email <span id="n-email"></span></label>
@@ -176,16 +187,30 @@
       return td;
     }
 
+    // Most actionable first: with contact details, then interested commenters, then trainer headlines.
+    const byUseful = (a, b) => Number(b.hasContact) - Number(a.hasContact)
+      || Number(b.interested) - Number(a.interested)
+      || Number(b.isTrainer) - Number(a.isTrainer) || a.Name.localeCompare(b.Name);
+
+    // "YYYY-MM-DD" for n days before today, in India time (First Seen is an IST date).
+    function daysAgo(n) {
+      return new Date(Date.now() + 5.5 * 3600000 - n * 86400000).toISOString().slice(0, 10);
+    }
+
     function render() {
       const term = $("search").value.trim().toLocaleLowerCase();
       const city = $("city").value, skill = $("skill").value, onlyTrainers = $("trainers-only").checked;
       const source = $("source").value;
+      const addedDays = Number($("added").value);
+      const addedSince = addedDays ? daysAgo(addedDays - 1) : "";
       const wantMobile = $("has-mobile").checked, wantEmail = $("has-email").checked, wantInterest = $("interested").checked;
       const filtered = trainers.filter(t =>
         (!term || t.searchText.includes(term)) && (!city || t.City === city)
         && (!skill || t.Skills.includes(skill)) && (!onlyTrainers || t.isTrainer)
         && (!source || (source === "engagement" ? !t.sources.includes("People search") || t.sources.length > 1 : t.sources.includes(source)))
-        && (!wantMobile || t.hasMobile) && (!wantEmail || t.hasEmail) && (!wantInterest || t.interested));
+        && (!wantMobile || t.hasMobile) && (!wantEmail || t.hasEmail) && (!wantInterest || t.interested)
+        && (!addedSince || (t["First Seen"] || "") >= addedSince))
+        .sort($("sort").value === "useful" ? byUseful : (a, b) => (b["First Seen"] || "").localeCompare(a["First Seen"] || "") || byUseful(a, b));
       $("counts").innerHTML = "";
       $("counts").append(Object.assign(document.createElement("strong"), { textContent: filtered.length.toLocaleString("en-IN") }),
         ` of ${trainers.length.toLocaleString("en-IN")} trainers`);
@@ -297,15 +322,14 @@
         interested: (r.Source || "").includes("Interested comment"),
         isTrainer: TRAINER_WORDS.test(r.Designation || ""),
         searchText: [r.Name, r.Designation, r.Location, r.Email, r.Mobile, r.Comment].join(" ").toLocaleLowerCase(),
-      // Most actionable first: with contact details, then interested commenters, then trainer headlines.
-      })).sort((a, b) => Number(b.hasContact) - Number(a.hasContact)
-        || Number(b.sources.includes("Interested comment")) - Number(a.sources.includes("Interested comment"))
-        || Number(b.isTrainer) - Number(a.isTrainer) || a.Name.localeCompare(b.Name));
+      }));
       fillSelect($("city"), tally(trainers.map(t => t.City)));
       fillSelect($("skill"), tally(trainers.flatMap(t => t.Skills)));
       if (params.get("city")) $("city").value = params.get("city");
       if (params.get("skill")) $("skill").value = params.get("skill");
       if (params.get("source")) $("source").value = params.get("source");
+      if (params.get("added")) $("added").value = params.get("added");
+      if (params.get("sort")) $("sort").value = params.get("sort");
       const count = n => `(${n.toLocaleString("en-IN")})`;
       $("n-mobile").textContent = count(trainers.filter(t => t.hasMobile).length);
       $("n-email").textContent = count(trainers.filter(t => t.hasEmail).length);
@@ -321,7 +345,7 @@
     $("login").addEventListener("submit", event => { event.preventDefault(); signIn($("password").value); });
     $("signout").addEventListener("click", () => { sessionStorage.removeItem(SESSION_KEY); location.reload(); });
 
-    ["search", "city", "skill", "source", "trainers-only", "has-mobile", "has-email", "interested"].forEach(id =>
+    ["search", "city", "skill", "source", "trainers-only", "has-mobile", "has-email", "interested", "added", "sort"].forEach(id =>
       $(id).addEventListener(id === "search" ? "input" : "change", () => { shown = PAGE_SIZE; render(); }));
     if (sessionStorage.getItem(SESSION_KEY)) signIn(sessionStorage.getItem(SESSION_KEY));
   </script>
