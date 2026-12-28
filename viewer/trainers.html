@@ -63,8 +63,10 @@
     .pill span { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
     .pill:has(input:checked) { border-color: var(--blue); background: #eef4ff; color: #1849a9; }
     .pill:has(input:focus-visible) { box-shadow: 0 0 0 3px #155eef30; }
-    .contact-cell { min-width: 190px; }
-    .contact-cell a { display: block; white-space: nowrap; }
+    .mobile-cell { min-width: 120px; font-variant-numeric: tabular-nums; }
+    .email-cell { min-width: 230px; max-width: 280px; }
+    .mobile-cell a { display: block; white-space: nowrap; }
+    .email-cell a { display: block; overflow-wrap: anywhere; }
     .source-cell { min-width: 220px; max-width: 360px; font-size: 13px; }
     .source-cell q { display: block; margin-top: 4px; color: #475569; font-style: italic; overflow-wrap: anywhere; }
     .src { display: inline-block; margin: 0 4px 4px 0; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
@@ -224,7 +226,7 @@
       const wrap = Object.assign(document.createElement("div"), { className: "table-wrap" });
       const table = document.createElement("table");
       const head = table.createTHead().insertRow();
-      ["Name", "Designation", "Location", "Contact", "Found via", "Skills", "First seen"].forEach(label => {
+      ["Name", "Designation", "Location", "Mobile", "Email", "Found via", "Skills", "First seen"].forEach(label => {
         const th = document.createElement("th"); th.scope = "col"; th.textContent = label; head.append(th);
       });
       const body = table.createTBody();
@@ -237,10 +239,13 @@
         cell(row, "name-cell", name);
         cell(row, "desig-cell", t.Designation);
         cell(row, "loc-cell", t.Location);
-        const contact = document.createDocumentFragment();
-        splitList(t.Email).forEach(e => contact.append(Object.assign(document.createElement("a"), { href: "mailto:" + e, textContent: e })));
-        splitList(t.Mobile).forEach(m => contact.append(Object.assign(document.createElement("a"), { href: "tel:+91" + m, textContent: m })));
-        cell(row, "contact-cell", t.hasContact ? contact : "");
+        const links = (values, href) => {
+          const list = document.createDocumentFragment();
+          values.forEach(v => list.append(Object.assign(document.createElement("a"), { href: href(v), textContent: v })));
+          return values.length ? list : "";
+        };
+        cell(row, "mobile-cell", links(splitList(t.Mobile), m => "tel:+91" + m));
+        cell(row, "email-cell", links(splitList(t.Email), e => "mailto:" + e));
         const via = document.createDocumentFragment();
         t.sources.forEach(s => via.append(Object.assign(document.createElement("span"), { className: "src " + SOURCE_CLASS[s], textContent: SOURCE_LABEL[s] || s })));
         if (t.Comment) via.append(Object.assign(document.createElement("q"), { textContent: t.Comment.length > 180 ? t.Comment.slice(0, 180) + "…" : t.Comment }));
